@@ -90,6 +90,6 @@ SDK・キャッシュ・プロセスの永続性は保証しません。キャ�
 
 ## GitHub経由での併用
 
-作業前に`git status`と`git fetch`で状態を確認し、専用ブランチで作業します。Windowsとクラウドで同じブランチを同時編集せず、変更をcommit / pushして他方へ引き継ぎます。取り込み前に未コミット変更を保護し、SDK設定や依存が変わったらsetupを再実行します。commit・push・公開作業はAGENTS.mdの該当Skillに従ってください。
+Windows・Mac・クラウド間のブランチ共有、PR作成と公開作業は、[AGENTS.md](AGENTS.md) の開発フローに従ってください。SDK設定や依存が変わったらsetupを再実行します。
 
 SDK、`.dart_tool`、Pubキャッシュ、生成物、秘密情報はGitに含めません。Windowsとクラウドのキャッシュをコピーせず、同じソースコミット・SDKコミット・lockfileから再生成します。アプリのブラウザ保存データもGit経由では同期されません。
