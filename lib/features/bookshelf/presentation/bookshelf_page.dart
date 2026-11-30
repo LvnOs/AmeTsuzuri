@@ -229,6 +229,21 @@ class _BookshelfPageState extends State<BookshelfPage> {
                         },
                       ),
                     ),
+                    const Padding(
+                      padding: EdgeInsets.only(top: 12),
+                      child: Align(
+                        alignment: Alignment.center,
+                        child: Text(
+                          'また雨の日に、この部屋で。',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: BookshelfPage._secondaryInkColor,
+                            fontSize: 14,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -348,10 +363,11 @@ class _BookshelfSeasonFilterItem extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(2),
-        child: SizedBox(
-          width: 44,
-          height: 44,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
           child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

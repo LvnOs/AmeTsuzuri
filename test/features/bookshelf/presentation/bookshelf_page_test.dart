@@ -182,6 +182,7 @@ void main() {
       await _selectSeason(tester, 'spring');
 
       expect(find.text('この季節に届いた手紙はありません'), findsOneWidget);
+      expect(find.text('また雨の日に、この部屋で。'), findsOneWidget);
       expect(find.text('まだ読んだ手紙はありません'), findsNothing);
     });
 
@@ -293,7 +294,21 @@ void main() {
           matching: find.byType(Scrollable),
         ),
       );
-      expect(find.text('受取日不明'), findsNWidgets(2));
+      for (final id in ['legacyA', 'legacyB']) {
+        final row = find.byKey(ValueKey('bookshelfLetterRow-$id'));
+        await tester.scrollUntilVisible(
+          row,
+          100,
+          scrollable: find.descendant(
+            of: find.byKey(const ValueKey('bookshelfLetterList')),
+            matching: find.byType(Scrollable),
+          ),
+        );
+        expect(
+          find.descendant(of: row, matching: find.text('受取日不明')),
+          findsOneWidget,
+        );
+      }
     });
 
     testWidgets('配達済みでも未読なら新着一覧に加えない', (tester) async {
@@ -345,6 +360,9 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(LetterPage), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('また雨の日に、この部屋で。'), findsOneWidget);
   });
 
   testWidgets('未読のtutorial_001は一覧に表示しない', (tester) async {
@@ -534,6 +552,7 @@ void main() {
       expect(find.byKey(const ValueKey('bookshelfPaper')), findsOneWidget);
       expect(find.text('満ちた瓶 0本'), findsOneWidget);
       expect(find.text('まだ読んだ手紙はありません'), findsOneWidget);
+      expect(find.text('また雨の日に、この部屋で。'), findsOneWidget);
     });
 
     testWidgets('Repository待機中は紙面内に進捗表示する', (tester) async {
@@ -544,6 +563,7 @@ void main() {
 
       expect(find.byKey(const ValueKey('bookshelfPaper')), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text('また雨の日に、この部屋で。'), findsOneWidget);
     });
 
     testWidgets('Repository失敗時は既存エラーを表示する', (tester) async {
@@ -551,6 +571,7 @@ void main() {
 
       expect(find.textContaining('手紙の読み込みに失敗しました'), findsOneWidget);
       expect(find.textContaining('test error'), findsOneWidget);
+      expect(find.text('また雨の日に、この部屋で。'), findsOneWidget);
     });
 
     for (final size in const [Size(320, 640), Size(390, 700)]) {
@@ -561,6 +582,9 @@ void main() {
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
+
+        tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
         const id = 'long_letter';
         await _pumpBookshelf(
@@ -614,6 +638,9 @@ void main() {
 
       final list = find.byKey(const ValueKey('bookshelfLetterList'));
       expect(list, findsOneWidget);
+      final message = find.text('また雨の日に、この部屋で。');
+      final messageRect = tester.getRect(message);
+      expect(messageRect.top, greaterThanOrEqualTo(tester.getRect(list).bottom));
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('bookshelfLetterRow-letter0')),
         250,
@@ -626,6 +653,8 @@ void main() {
         find.byKey(const ValueKey('bookshelfLetterRow-letter0')),
         findsOneWidget,
       );
+      expect(tester.getRect(message), messageRect);
+      expect(message.hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
