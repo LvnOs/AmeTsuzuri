@@ -1,6 +1,6 @@
 ---
 name: release-deploy
-description: 「雨つづり。」で開発機能を release / tag / push / Firebase Hosting deploy をするときに使用する。
+description: 「雨つづり。」のリリース、タグ作成、公開に伴うpush、Firebase Hostingへのデプロイに使用する。
 ---
 
 # release-deploy
@@ -28,15 +28,14 @@ release時に、
 
 - releaseしたい
 - tagを付けたい
-- pushしたい
+- 公開に伴うpushをしたい
 - Firebase deployしたい
 - versionを公開したい
 - 身内テスト用Web版を更新したい
-- 「tag / push / deployして」と依頼された
 
 以下の場合は使用しない。
 
-- 通常の実装
+- 通常の実装、作業ブランチへのcommit・push、PR作成（[AGENTS.md](../../../AGENTS.md) の開発フローに従う）
 - Audit
 - 開発途中のWidget testのみ
 - Asset制作のみ
@@ -310,7 +309,7 @@ $env:NODE_USE_SYSTEM_CA='1'
 
 ## Step 10. Commit
 
-ユーザーからcommitを含む依頼がある場合のみ行う。
+公開作業の範囲にcommitが含まれる場合に行う。
 
 commit前に再度：
 
@@ -361,12 +360,12 @@ annotated tagを使用する運用が現在明示されていない場合、既�
 
 ## Step 12. Push
 
-通常はまずcommitをpushする。
+公開に伴うpushが依頼範囲に含まれる場合は、対象の作業ブランチを明示してpushする。既定ブランチへの直接pushやPRのマージは[AGENTS.md](../../../AGENTS.md) のルールに従う。
 
 例：
 
 ```powershell
-git push
+git push origin <作業ブランチ>
 ```
 
 tagを作成した場合：
