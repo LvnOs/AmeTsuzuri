@@ -76,7 +76,7 @@ class RealWeatherService {
         80 ||
         81 ||
         82 => WeatherType.rain,
-        95 || 96 || 99 => hasLiquidRain ? WeatherType.rain : null,
+        95 || 96 || 97 || 99 => hasLiquidRain ? WeatherType.rain : null,
         0 ||
         1 ||
         2 ||

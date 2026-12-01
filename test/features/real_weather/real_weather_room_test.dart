@@ -289,7 +289,7 @@ void main() {
       final response = Completer<WeatherResponse>();
       const rain = (
         status: 200,
-        body: '{"current":{"weather_code":61,"rain":1,"showers":0}}',
+        body: '{"current":{"weather_code":97,"rain":1,"showers":0}}',
       );
       var responseCount = 0;
       await tester.pumpWidget(
@@ -298,10 +298,17 @@ void main() {
           realWeatherService: RealWeatherService(
             locate: () async {
               calls++;
-              if (calls >= 3) throw LocationFailure.denied;
+              if (calls >= 5) throw LocationFailure.denied;
               return (latitude: 35.0, longitude: 139.0);
             },
-            request: (_) async => responseCount++ == 0 ? response.future : rain,
+            request: (_) async => switch (responseCount++) {
+              0 => response.future,
+              1 => (
+                status: 200,
+                body: '{"current":{"weather_code":97,"rain":0,"showers":0}}',
+              ),
+              _ => rain,
+            },
           ),
         ),
       );
@@ -346,12 +353,18 @@ void main() {
       expect(find.byType(LastRaindrop), findsNothing);
       expect(read.hasDeliveredLetterOn(date.today), isFalse);
 
+      final weather = context.read<RealWeatherProvider>();
+      await weather.refresh(force: true);
+      await tester.pump();
+      expect(find.textContaining('前回取得した情報'), findsOneWidget);
+      expect(read.hasDeliveredLetterOn(date.today), isFalse);
+
       // Keep the asset future independent of the previous test's fake clock.
       rootBundle.evict('assets/data/letters.yaml');
       await tester.runAsync(
         () => rootBundle.loadString('assets/data/letters.yaml'),
       );
-      final refresh = find.text('天気を更新する');
+      final refresh = find.text('再試行');
       await tester.ensureVisible(refresh);
       await tester.pump();
       await tester.tap(refresh);
@@ -367,7 +380,9 @@ void main() {
       expect(audio.uiState, AmbientSoundUiState.off);
       await tester.pump(const Duration(seconds: 5));
 
-      final weather = context.read<RealWeatherProvider>();
+      await weather.refresh(force: true);
+      await tester.pump();
+      expect(read.deliveredLetters, {'2026-08-07': letter});
       await weather.refresh(force: true);
       await tester.pump();
       expect(read.deliveredLetters, {'2026-08-07': letter});
@@ -405,7 +420,7 @@ void main() {
       await date.setPrototypeMode(true);
       await tester.pump();
       expect(find.byType(RealWeatherPanel), findsNothing);
-      expect(calls, 4);
+      expect(calls, 6);
       await tester.pumpWidget(const SizedBox());
     },
   );
