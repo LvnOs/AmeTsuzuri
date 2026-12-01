@@ -6,6 +6,7 @@ import 'package:ame_tsuzuri/features/ambient_sound/provider/ambient_sound_provid
 import 'package:ame_tsuzuri/features/letters/provider/read_letter_provider.dart';
 import 'package:ame_tsuzuri/features/real_weather/presentation/real_weather_panel.dart';
 import 'package:ame_tsuzuri/features/real_weather/provider/real_weather_provider.dart';
+import 'package:ame_tsuzuri/features/real_weather/repository/weather_location_repository.dart';
 import 'package:ame_tsuzuri/features/real_weather/service/real_weather_service.dart';
 import 'package:ame_tsuzuri/features/room/presentation/prototype_controls.dart';
 import 'package:ame_tsuzuri/features/room/presentation/widgets/last_raindrop.dart';
@@ -13,6 +14,7 @@ import 'package:ame_tsuzuri/features/room/presentation/widgets/rain_overlay.dart
 import 'package:ame_tsuzuri/features/room/presentation/widgets/soft_sunlight.dart';
 import 'package:ame_tsuzuri/shared/model/weather_type.dart';
 import 'package:ame_tsuzuri/shared/provider/app_data_provider.dart';
+import 'package:ame_tsuzuri/shared/repository/app_date_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,6 +29,105 @@ Future<void> _until(WidgetTester tester, bool Function() ready) async {
 }
 
 void main() {
+  testWidgets('取得成功時刻と更新状態をキャッシュの有効期間だけ表示する', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    var now = DateTime(2026, 12, 1, 7, 30);
+    final date = AppDateProvider(AppDateRepository(), now: () => now);
+    await date.load();
+    var requests = 0;
+    var response = Completer<WeatherResponse>();
+    final weather = RealWeatherProvider(
+      date,
+      WeatherLocationRepository(),
+      RealWeatherService(
+        locate: () async => (latitude: 35.0, longitude: 139.0),
+        request: (_) {
+          requests++;
+          return response.future;
+        },
+      ),
+      now: () => now,
+    );
+    addTearDown(weather.dispose);
+    addTearDown(date.dispose);
+    await weather.load();
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: weather,
+        child: const MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(child: RealWeatherPanel()),
+          ),
+        ),
+      ),
+    );
+    expect(find.textContaining('座標を Open-Meteo'), findsOneWidget);
+    expect(find.textContaining('取得成功：'), findsNothing);
+    final first = weather.enableOrRetry();
+    await tester.pump();
+    expect(find.text('現在地の天気を確認中…'), findsOneWidget);
+    response.complete((
+      status: 200,
+      body: '{"current":{"weather_code":0,"rain":0,"showers":0}}',
+    ));
+    await first;
+    await tester.pump();
+    const firstTime = '取得成功：12/1 07:30（端末時刻）';
+    expect(find.text(firstTime), findsOneWidget);
+    expect(find.text('取得した天気：雨ではありません'), findsOneWidget);
+    now = now.add(const Duration(minutes: 5));
+    await weather.refresh();
+    await tester.pump();
+    expect(requests, 1);
+    expect(find.text(firstTime), findsOneWidget);
+
+    response = Completer<WeatherResponse>();
+    final failed = weather.enableOrRetry();
+    await tester.pump();
+    expect(find.text('天気を更新中…'), findsOneWidget);
+    expect(find.text(firstTime), findsOneWidget);
+    expect(find.text('取得した天気：雨ではありません'), findsOneWidget);
+    response.complete((status: 503, body: ''));
+    await failed;
+    await tester.pump();
+    expect(find.text(firstTime), findsOneWidget);
+    expect(find.text('天気を更新できませんでした。前回取得した情報を表示しています。'), findsOneWidget);
+    expect(find.text('天気を確認できませんでした'), findsNothing);
+
+    now = now.add(const Duration(minutes: 1));
+    response = Completer<WeatherResponse>();
+    final recovered = weather.enableOrRetry();
+    response.complete((
+      status: 200,
+      body: '{"current":{"weather_code":61,"rain":1,"showers":0}}',
+    ));
+    await recovered;
+    await tester.pump();
+    expect(find.text('取得した天気：雨'), findsOneWidget);
+    expect(find.text('取得成功：12/1 07:36（端末時刻）'), findsOneWidget);
+    expect(find.textContaining('更新できませんでした'), findsNothing);
+
+    now = now.add(const Duration(minutes: 31));
+    await tester.pump(const Duration(minutes: 31));
+    expect(find.textContaining('取得成功：'), findsNothing);
+    expect(find.text('現在利用できる天気情報がありません'), findsOneWidget);
+    expect(find.text('再試行'), findsOneWidget);
+    response = Completer<WeatherResponse>();
+    final unavailable = weather.enableOrRetry();
+    response.complete((status: 503, body: ''));
+    await unavailable;
+    await tester.pump();
+    expect(find.text('天気を更新できませんでした。'), findsOneWidget);
+    expect(find.textContaining('前回取得した情報'), findsNothing);
+    expect(find.textContaining('取得した天気：'), findsNothing);
+    weather.disable();
+    await tester.pump();
+    expect(find.textContaining('取得成功：'), findsNothing);
+    expect(find.textContaining('更新できませんでした'), findsNothing);
+    expect(find.text('現在地の天気を使う'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('first visit delivers the tutorial without requesting location', (
     tester,
   ) async {
@@ -270,7 +371,7 @@ void main() {
       await weather.refresh(force: true);
       await tester.pump();
       expect(read.deliveredLetters, {'2026-08-07': letter});
-      expect(find.text('現在の天気：雨'), findsOneWidget);
+      expect(find.text('取得した天気：雨'), findsOneWidget);
       expect(find.text('天気データ：Open-Meteo'), findsOneWidget);
       expect(find.text('ブラウザで位置情報が許可されていません'), findsOneWidget);
       expect(find.text('再試行'), findsOneWidget);
@@ -295,7 +396,7 @@ void main() {
       await tester.ensureVisible(start);
       await tester.tap(start);
       await tester.pump();
-      expect(find.text('現在地の天気は未確定です'), findsOneWidget);
+      expect(find.text('現在利用できる天気情報がありません'), findsOneWidget);
       expect(find.text('ブラウザで位置情報が許可されていません'), findsOneWidget);
       await tester.ensureVisible(find.byType(CloseButton));
       await tester.tap(find.byType(CloseButton));

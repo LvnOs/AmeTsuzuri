@@ -15,28 +15,53 @@ class RealWeatherPanel extends StatelessWidget {
     final weather = context.watch<RealWeatherProvider?>();
     if (weather == null || !weather.isLoaded) return const SizedBox.shrink();
 
-    final status = weather.isLoading
-        ? '現在地の天気を確認中…'
-        : switch (weather.current?.weather) {
-            WeatherType.rain => '現在の天気：雨',
-            WeatherType.sunny => '現在の天気：雨ではありません',
-            null when weather.isEnabled => '現在地の天気は未確定です',
-            null => '現在地の天気',
+    final current = weather.current;
+    final status = !weather.isEnabled
+        ? '現在地の天気'
+        : current == null
+        ? '現在利用できる天気情報がありません'
+        : switch (current.weather) {
+            WeatherType.rain => '取得した天気：雨',
+            WeatherType.sunny => '取得した天気：雨ではありません',
           };
+    final fetchedAt = current?.fetchedAt.toLocal();
+    final failure = weather.failure;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
         Semantics(header: true, child: const Text('天気')),
-        Semantics(liveRegion: true, child: Text(status)),
+        Semantics(
+          liveRegion: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (weather.isLoading)
+                Text(current == null ? '現在地の天気を確認中…' : '天気を更新中…'),
+              if (!weather.isLoading || current != null) Text(status),
+              if (fetchedAt != null)
+                Text(
+                  '取得成功：${fetchedAt.month}/${fetchedAt.day} '
+                  '${fetchedAt.hour.toString().padLeft(2, '0')}:'
+                  '${fetchedAt.minute.toString().padLeft(2, '0')}（端末時刻）',
+                ),
+              if (failure != null)
+                Text(
+                  current == null
+                      ? '天気を更新できませんでした。'
+                      : '天気を更新できませんでした。前回取得した情報を表示しています。',
+                ),
+            ],
+          ),
+        ),
         if (!weather.isEnabled)
           const Text(
             '現在地の天気を確認するため、取得のたびに位置情報を一度取得し、'
             '座標を Open-Meteo に送信します。アプリに座標は保存しません。',
             textAlign: TextAlign.center,
           ),
-        if (weather.failure != null)
-          Text(switch (weather.failure!) {
+        if (failure != null && failure != RealWeatherFailure.weatherUnavailable)
+          Text(switch (failure) {
             RealWeatherFailure.denied => 'ブラウザで位置情報が許可されていません',
             RealWeatherFailure.locationTimeout => '位置情報の取得がタイムアウトしました',
             RealWeatherFailure.unsupported => 'この環境では位置情報を利用できません',
@@ -52,7 +77,7 @@ class RealWeatherPanel extends StatelessWidget {
               child: Text(
                 !weather.isEnabled
                     ? '現在地の天気を使う'
-                    : weather.failure != null || weather.current == null
+                    : weather.failure != null || current == null
                     ? '再試行'
                     : '天気を更新する',
               ),
