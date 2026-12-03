@@ -21,6 +21,7 @@ import 'package:ame_tsuzuri/features/room/presentation/widgets/last_raindrop.dar
 import 'package:ame_tsuzuri/features/room/presentation/widgets/rain_overlay.dart';
 import 'package:ame_tsuzuri/features/room/presentation/widgets/room_furniture_layers.dart';
 import 'package:ame_tsuzuri/features/room/presentation/widgets/room_furniture_picker_sheet.dart';
+import 'package:ame_tsuzuri/features/room/presentation/widgets/room_outdoor_background.dart';
 import 'package:ame_tsuzuri/features/room/presentation/widgets/room_rearrange_overlay.dart';
 import 'package:ame_tsuzuri/features/room/presentation/widgets/soft_sunlight.dart';
 import 'package:ame_tsuzuri/features/room/presentation/widgets/spring_petal_drift_effect.dart';
@@ -316,6 +317,7 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
   bool _isRearrangeSaving = false;
   bool _isPrototypeOperationRunning = false;
   SeasonType? _outdoorSeasonOverride;
+  int _outdoorSeasonSelection = 0;
   SeasonType? _letterSeasonOverride;
   WeatherType? _weatherOverride;
   RainIntensity? _rainIntensityOverride;
@@ -493,6 +495,7 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
               season:
                   (isPrototypeMode ? _outdoorSeasonOverride : null) ??
                   appDateProvider.currentSeason,
+              outdoorSeasonSelection: _outdoorSeasonSelection,
               effectiveWeather: effectiveWeather,
               showWeatherCredit:
                   effectiveWeather != null &&
@@ -553,7 +556,10 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
   }
 
   void _setOutdoorSeasonOverride(SeasonType? season) {
-    setState(() => _outdoorSeasonOverride = season);
+    setState(() {
+      _outdoorSeasonOverride = season;
+      _outdoorSeasonSelection++;
+    });
   }
 
   void _setLetterSeasonOverride(SeasonType? season) {
@@ -1460,6 +1466,7 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
 class _RoomBackgroundLayers extends StatelessWidget {
   const _RoomBackgroundLayers({
     required this.season,
+    required this.outdoorSeasonSelection,
     required this.effectiveWeather,
     required this.showWeatherCredit,
     required this.previousWeather,
@@ -1510,6 +1517,7 @@ class _RoomBackgroundLayers extends StatelessWidget {
   });
 
   final SeasonType season;
+  final int outdoorSeasonSelection;
   final WeatherType? effectiveWeather;
   final bool showWeatherCredit;
   final WeatherType? previousWeather;
@@ -1559,15 +1567,19 @@ class _RoomBackgroundLayers extends StatelessWidget {
   final VoidCallback onResetPrototype;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => RoomOutdoorBackground(
+    season: season,
+    selection: outdoorSeasonSelection,
+    alignment: RoomPage._outdoorAlignment,
+    builder: _buildLayers,
+  );
+
+  Widget _buildLayers(
+    BuildContext context,
+    Widget outdoorBackground,
+    SeasonType? displayedSeason,
+  ) {
     final ambientSound = context.watch<AmbientSoundProvider?>();
-    final outdoorAssetPath = switch (season) {
-      SeasonType.spring => 'assets/images/room/outdoor_spring.png',
-      SeasonType.summer => 'assets/images/room/outdoor_summer.png',
-      SeasonType.autumn => 'assets/images/room/outdoor_autumn.png',
-      SeasonType.winter => 'assets/images/room/outdoor_winter.png',
-      SeasonType.any => 'assets/images/room/outdoor_summer.png',
-    };
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1578,11 +1590,7 @@ class _RoomBackgroundLayers extends StatelessWidget {
               Transform.scale(
                 scale: RoomPage._outdoorScale,
                 alignment: RoomPage._outdoorAlignment,
-                child: Image.asset(
-                  outdoorAssetPath,
-                  fit: BoxFit.cover,
-                  alignment: RoomPage._outdoorAlignment,
-                ),
+                child: outdoorBackground,
               ),
               if (effectiveWeather == WeatherType.rain)
                 RainOverlay(
@@ -1597,10 +1605,14 @@ class _RoomBackgroundLayers extends StatelessWidget {
                     'lastRaindrop-${weatherDate!.toIso8601String()}',
                   ),
                 ),
-              if (season == SeasonType.spring) const SpringPetalDriftEffect(),
-              if (season == SeasonType.autumn) const AutumnLeafEffect(),
-              if (season == SeasonType.winter) const WinterIceGrainEffect(),
-              if (season == SeasonType.winter) const WinterFrostEffect(),
+              if (displayedSeason == SeasonType.spring)
+                const SpringPetalDriftEffect(),
+              if (displayedSeason == SeasonType.autumn)
+                const AutumnLeafEffect(),
+              if (displayedSeason == SeasonType.winter)
+                const WinterIceGrainEffect(),
+              if (displayedSeason == SeasonType.winter)
+                const WinterFrostEffect(),
               Align(
                 alignment: RoomPage._postAlignment,
                 child: SizedBox(
