@@ -13,9 +13,12 @@ import 'package:ame_tsuzuri/features/letters/repository/read_letter_repository.d
 import 'package:ame_tsuzuri/features/letters/repository/shizuku_repository.dart';
 import 'package:ame_tsuzuri/features/room/presentation/prototype_controls.dart';
 import 'package:ame_tsuzuri/features/room/presentation/room_page.dart';
+import 'package:ame_tsuzuri/features/room/presentation/widgets/autumn_leaf_effect.dart';
 import 'package:ame_tsuzuri/features/room/presentation/widgets/last_raindrop.dart';
 import 'package:ame_tsuzuri/features/room/presentation/widgets/rain_overlay.dart';
 import 'package:ame_tsuzuri/features/room/presentation/widgets/soft_sunlight.dart';
+import 'package:ame_tsuzuri/features/room/presentation/widgets/spring_petal_drift_effect.dart';
+import 'package:ame_tsuzuri/features/room/presentation/widgets/winter_frost_effect.dart';
 import 'package:ame_tsuzuri/shared/model/season_type.dart';
 import 'package:ame_tsuzuri/shared/model/weather_type.dart';
 import 'package:ame_tsuzuri/shared/provider/app_data_provider.dart';
@@ -26,6 +29,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'outdoor_background_test_support.dart';
 
 void main() {
   testWidgets('旧セーブを案内して同日の履歴と進行を両モードで保持する', (tester) async {
@@ -78,6 +83,7 @@ void main() {
   });
 
   testWidgets('8月に秋背景overrideを選んでも日付を変更しない', (tester) async {
+    cacheOutdoorFrames();
     final harness = await _pumpPrototypeRoom(tester);
     final prefs = await SharedPreferences.getInstance();
     final savedDate = prefs.getString('prototypeDate');
@@ -87,14 +93,7 @@ void main() {
     expect(harness.date.today, DateTime(2026, 8, 7));
     expect(harness.date.currentSeason, SeasonType.summer);
     expect(prefs.getString('prototypeDate'), savedDate);
-    expect(
-      find.image(const AssetImage('assets/images/room/outdoor_autumn.png')),
-      findsOneWidget,
-    );
-    expect(
-      find.image(const AssetImage('assets/images/room/outdoor_summer.png')),
-      findsNothing,
-    );
+    expectOutdoorFrame(tester, SeasonType.autumn);
     expect(
       find.image(const AssetImage('assets/images/room/room_base.png')),
       findsOneWidget,
@@ -102,13 +101,11 @@ void main() {
 
     await _selectPrototypeOperation(tester, 'prototypeOutdoorAuto');
 
-    expect(
-      find.image(const AssetImage('assets/images/room/outdoor_summer.png')),
-      findsOneWidget,
-    );
+    expectOutdoorFrame(tester, SeasonType.summer);
   });
 
   testWidgets('9月に夏背景overrideを選んでも日付を変更しない', (tester) async {
+    cacheOutdoorFrames();
     final harness = await _pumpPrototypeRoom(
       tester,
       date: DateTime(2026, 9, 1),
@@ -121,14 +118,7 @@ void main() {
     expect(harness.date.today, DateTime(2026, 9, 1));
     expect(harness.date.currentSeason, SeasonType.autumn);
     expect(prefs.getString('prototypeDate'), savedDate);
-    expect(
-      find.image(const AssetImage('assets/images/room/outdoor_summer.png')),
-      findsOneWidget,
-    );
-    expect(
-      find.image(const AssetImage('assets/images/room/outdoor_autumn.png')),
-      findsNothing,
-    );
+    expectOutdoorFrame(tester, SeasonType.summer);
     expect(
       find.image(const AssetImage('assets/images/room/room_base.png')),
       findsOneWidget,
@@ -136,24 +126,72 @@ void main() {
   });
 
   testWidgets('spring / winter背景overrideは日付を変更しない', (tester) async {
+    cacheOutdoorFrames();
     final harness = await _pumpPrototypeRoom(tester);
     final prefs = await SharedPreferences.getInstance();
     final savedDate = prefs.getString('prototypeDate');
 
     await _selectPrototypeOperation(tester, 'prototypeOutdoorSpring');
-    expect(
-      find.image(const AssetImage('assets/images/room/outdoor_spring.png')),
-      findsOneWidget,
-    );
+    expectOutdoorFrame(tester, SeasonType.spring);
 
     await _selectPrototypeOperation(tester, 'prototypeOutdoorWinter');
     expect(harness.date.today, DateTime(2026, 8, 7));
     expect(harness.date.currentSeason, SeasonType.summer);
     expect(prefs.getString('prototypeDate'), savedDate);
-    expect(
-      find.image(const AssetImage('assets/images/room/outdoor_winter.png')),
-      findsOneWidget,
+    expectOutdoorFrame(tester, SeasonType.winter);
+  });
+
+  testWidgets('モード往復と連続選択で準備済み背景・季節演出・Room操作を保つ', (tester) async {
+    outdoorFrameStream(SeasonType.winter).complete();
+    final summer = outdoorFrameStream(SeasonType.summer);
+    final spring = outdoorFrameStream(SeasonType.spring);
+    final autumn = outdoorFrameStream(SeasonType.autumn);
+    final harness = await _pumpPrototypeRoom(
+      tester,
+      startInPrototype: false,
+      realDate: DateTime(2026, 12, 3),
     );
+    expectOutdoorFrame(tester, SeasonType.winter);
+    expect(find.byType(WinterFrostEffect), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('roomSettings')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Prototypeモードに切り替える'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(harness.date.today, DateTime(2026, 8, 7));
+    expect(find.byType(RainOverlay), findsOneWidget);
+    expectOutdoorFrame(tester, SeasonType.winter);
+
+    await tester.tap(find.byKey(const ValueKey('postTapArea')));
+    await tester.pump();
+    expect(find.byType(SnackBar), findsOneWidget);
+    await _selectPrototypeOperation(tester, 'prototypeOutdoorSpring');
+    await _selectPrototypeOperation(tester, 'prototypeOutdoorAutumn');
+    expect(summer.listenerCount, 1); // Only the cache still listens.
+    expect(spring.listenerCount, 1);
+    expect(autumn.listenerCount, 2);
+
+    spring.complete();
+    summer.complete();
+    await tester.pump(const Duration(milliseconds: 1500));
+    expectOutdoorFrame(tester, SeasonType.winter);
+    expect(find.byType(WinterFrostEffect), findsOneWidget);
+    expect(find.byType(SpringPetalDriftEffect), findsNothing);
+    expect(find.byType(AutumnLeafEffect), findsNothing);
+
+    autumn.complete();
+    await tester.pump();
+    expectOutdoorFrame(tester, SeasonType.autumn);
+    expect(find.byType(AutumnLeafEffect), findsOneWidget);
+    expect(find.byType(WinterFrostEffect), findsNothing);
+
+    await _selectPrototypeMenuItem(tester, find.text('通常プレイに戻る'));
+    expect(harness.date.isDebugDateEnabled, isFalse);
+    expectOutdoorFrame(tester, SeasonType.winter);
+    expect(find.byType(WinterFrostEffect), findsOneWidget);
+    expect(find.byType(AutumnLeafEffect), findsNothing);
   });
 
   testWidgets('Letter季節overrideは春夏秋冬を選べて翌日配達に反映する', (tester) async {
@@ -182,6 +220,8 @@ void main() {
   });
 
   testWidgets('Letter季節overrideは背景と独立し、変更だけで当日の手紙を差し替えない', (tester) async {
+    outdoorFrameStream(SeasonType.summer).complete();
+    final spring = outdoorFrameStream(SeasonType.spring);
     final harness = await _pumpPrototypeRoom(tester);
 
     await _selectPrototypeOperation(tester, 'prototypeOutdoorSpring');
@@ -192,19 +232,16 @@ void main() {
       harness.read.deliveredLetterIdOn(DateTime(2026, 8, 7)),
       'tutorial_001',
     );
-    expect(
-      find.image(const AssetImage('assets/images/room/outdoor_spring.png')),
-      findsOneWidget,
-    );
+    expectOutdoorFrame(tester, SeasonType.summer);
 
     await _selectPrototypeOperation(tester, 'prototypeNextDay');
     await tester.pump(const Duration(seconds: 1));
 
     expect(harness.read.deliveredLetterIdOn(DateTime(2026, 8, 8)), 'winter_01');
-    expect(
-      find.image(const AssetImage('assets/images/room/outdoor_spring.png')),
-      findsOneWidget,
-    );
+    expectOutdoorFrame(tester, SeasonType.summer);
+    spring.complete();
+    await tester.pump();
+    expectOutdoorFrame(tester, SeasonType.spring);
   });
 
   testWidgets('Letter季節overrideを自動に戻すと実日付の季節を使う', (tester) async {
@@ -460,11 +497,15 @@ void main() {
 Future<void> _selectPrototypeOperation(
   WidgetTester tester,
   String operationKey,
+) => _selectPrototypeMenuItem(tester, find.byKey(ValueKey(operationKey)));
+
+Future<void> _selectPrototypeMenuItem(
+  WidgetTester tester,
+  Finder operation,
 ) async {
   await tester.tap(find.byKey(const ValueKey('prototypeControls')));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
-  final operation = find.byKey(ValueKey(operationKey));
   await tester.ensureVisible(operation);
   await tester.tap(operation);
   await tester.pump();
@@ -473,14 +514,16 @@ Future<void> _selectPrototypeOperation(
 Future<_PrototypeHarness> _pumpPrototypeRoom(
   WidgetTester tester, {
   DateTime? date,
+  DateTime? realDate,
   bool legacy = false,
+  bool startInPrototype = true,
   PurchasedFurnitureRepository? purchasedRepository,
   PlacedFurnitureRepository? placedRepository,
   bool loadPlacedProvider = true,
   WeatherRepository? weatherRepository,
 }) async {
   SharedPreferences.setMockInitialValues({
-    if (!legacy) 'prototypeDateModeEnabled': true,
+    if (!legacy) 'prototypeDateModeEnabled': startInPrototype,
     'prototypeDate': (date ?? DateTime(2026, 8, 7)).toIso8601String(),
     'readLetterState': jsonEncode({
       'version': legacy ? 3 : 2,
@@ -511,7 +554,7 @@ Future<_PrototypeHarness> _pumpPrototypeRoom(
   );
   final appDate = AppDateProvider(
     AppDateRepository(),
-    now: date == null ? null : () => date,
+    now: realDate == null && date == null ? null : () => realDate ?? date!,
   );
   await Future.wait([
     read.load(),

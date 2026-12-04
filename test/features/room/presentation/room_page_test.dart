@@ -42,6 +42,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import 'outdoor_background_test_support.dart';
+
 void main() {
   group('通常モードの実天気配達', () {
     final date = DateTime(2026, 8, 7);
@@ -1571,17 +1573,12 @@ void main() {
   });
 
   group('seasonal outdoor background', () {
+    setUp(cacheOutdoorFrames);
+
     testWidgets('4月は春背景とroom_baseを表示する', (tester) async {
       await _pumpRoom(tester, date: DateTime(2026, 4, 1));
 
-      expect(
-        find.image(const AssetImage('assets/images/room/outdoor_spring.png')),
-        findsOneWidget,
-      );
-      expect(
-        find.image(const AssetImage('assets/images/room/outdoor_summer.png')),
-        findsNothing,
-      );
+      expectOutdoorFrame(tester, SeasonType.spring);
       expect(
         find.image(const AssetImage('assets/images/room/room_base.png')),
         findsOneWidget,
@@ -1591,14 +1588,7 @@ void main() {
     testWidgets('8月は夏背景とroom_baseを表示する', (tester) async {
       await _pumpRoom(tester, date: DateTime(2026, 8, 7));
 
-      expect(
-        find.image(const AssetImage('assets/images/room/outdoor_summer.png')),
-        findsOneWidget,
-      );
-      expect(
-        find.image(const AssetImage('assets/images/room/outdoor_autumn.png')),
-        findsNothing,
-      );
+      expectOutdoorFrame(tester, SeasonType.summer);
       expect(
         find.image(const AssetImage('assets/images/room/room_base.png')),
         findsOneWidget,
@@ -1608,14 +1598,7 @@ void main() {
     testWidgets('9月は秋背景とroom_baseを表示する', (tester) async {
       await _pumpRoom(tester, date: DateTime(2026, 9, 1));
 
-      expect(
-        find.image(const AssetImage('assets/images/room/outdoor_autumn.png')),
-        findsOneWidget,
-      );
-      expect(
-        find.image(const AssetImage('assets/images/room/outdoor_summer.png')),
-        findsNothing,
-      );
+      expectOutdoorFrame(tester, SeasonType.autumn);
       expect(
         find.image(const AssetImage('assets/images/room/room_base.png')),
         findsOneWidget,
@@ -1625,14 +1608,7 @@ void main() {
     testWidgets('12月は冬背景とroom_baseを表示する', (tester) async {
       await _pumpRoom(tester, date: DateTime(2026, 12, 1));
 
-      expect(
-        find.image(const AssetImage('assets/images/room/outdoor_winter.png')),
-        findsOneWidget,
-      );
-      expect(
-        find.image(const AssetImage('assets/images/room/outdoor_summer.png')),
-        findsNothing,
-      );
+      expectOutdoorFrame(tester, SeasonType.winter);
       expect(
         find.image(const AssetImage('assets/images/room/room_base.png')),
         findsOneWidget,
@@ -1826,6 +1802,7 @@ void main() {
 
   group('Roomの雨表示', () {
     testWidgets('rain + autumnでは雨と落ち葉を両方表示する', (tester) async {
+      cacheOutdoorFrames();
       await _pumpRoom(
         tester,
         date: DateTime(2026, 9, 1),
@@ -1837,6 +1814,7 @@ void main() {
     });
 
     testWidgets('sunny + autumnでは落ち葉だけを表示する', (tester) async {
+      cacheOutdoorFrames();
       await _pumpRoom(
         tester,
         date: DateTime(2026, 9, 1),
