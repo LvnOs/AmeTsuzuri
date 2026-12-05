@@ -1,4 +1,4 @@
-import 'dart:ui' show Tristate;
+import 'dart:ui' show SemanticsAction, Tristate;
 
 import 'package:ame_tsuzuri/features/room/presentation/widgets/room_rearrange_overlay.dart';
 import 'package:flutter/material.dart';
@@ -7,20 +7,17 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('RoomRearrangeOverlay', () {
-    testWidgets('通常時は固定サイズの開始タブを表示してcallbackを返す', (tester) async {
+    testWidgets('通常時は44論理px以上の開始ボタンでcallbackを返す', (tester) async {
       var toggleCount = 0;
       await _pumpOverlay(tester, onToggleRearrangeMode: () => toggleCount += 1);
 
       expect(find.text('模様替え'), findsOneWidget);
       expect(find.bySemanticsLabel('模様替えを開始'), findsOneWidget);
-      expect(
-        tester.getSize(find.byKey(const ValueKey('rearrangeModeTag'))),
-        const Size(64, 32),
+      final buttonSize = tester.getSize(
+        find.byKey(const ValueKey('rearrangeModeButton')),
       );
-      expect(
-        tester.getSize(find.byKey(const ValueKey('rearrangeModeButton'))),
-        const Size(64, 44),
-      );
+      expect(buttonSize.width, greaterThanOrEqualTo(44));
+      expect(buttonSize.height, greaterThanOrEqualTo(44));
       expect(
         find.byKey(const ValueKey('rearrangeInteractionBlocker')),
         findsNothing,
@@ -73,13 +70,13 @@ void main() {
     testWidgets('入口非表示時はタブを描画しない', (tester) async {
       await _pumpOverlay(tester, showRearrangeButton: false);
 
-      expect(find.byKey(const ValueKey('rearrangeModeTag')), findsNothing);
       expect(find.byKey(const ValueKey('rearrangeModeButton')), findsNothing);
     });
 
     testWidgets('8slotのgeometry・tap area・Semantics・callbackを維持する', (
       tester,
     ) async {
+      final semantics = tester.ensureSemantics();
       const overlaySize = Size(390, 700);
       final tappedSlotIds = <String>[];
       await _pumpOverlay(
@@ -132,7 +129,20 @@ void main() {
 
         await tester.tap(tapArea);
         expect(tappedSlotIds.last, geometry.slotId);
+        final node = tester.getSemantics(
+          find.bySemanticsLabel('${geometry.label}を選ぶ'),
+        );
+        expect(
+          node.getSemanticsData().identifier,
+          'room-furniture-slot-${geometry.slotId}',
+        );
+        expect(node.rect.size, tester.getSize(tapArea));
+        final count = tappedSlotIds.length;
+        node.owner!.performAction(node.id, SemanticsAction.tap);
+        expect(tappedSlotIds, hasLength(count + 1));
+        expect(tappedSlotIds.last, geometry.slotId);
       }
+      semantics.dispose();
     });
 
     testWidgets('selected markerは34pxと中央点を表示する', (tester) async {
@@ -170,6 +180,22 @@ void main() {
       await tester.pump();
 
       expect(toggleCount, 1);
+    });
+
+    testWidgets('家具ボタンもTabとEnterで操作できる', (tester) async {
+      final selected = <String>[];
+      await _pumpOverlay(
+        tester,
+        isRearrangeMode: true,
+        showRearrangeButton: false,
+        visibleSlotIds: const ['living_room_desk_surface_left'],
+        onSelectSlot: selected.add,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(selected, ['living_room_desk_surface_left']);
     });
 
     for (final size in const [
@@ -227,14 +253,25 @@ Future<void> _pumpOverlay(
             key: const ValueKey('testOverlayBounds'),
             width: size.width,
             height: size.height,
-            child: RoomRearrangeOverlay(
-              isRearrangeMode: isRearrangeMode,
-              isSaving: isSaving,
-              showRearrangeButton: showRearrangeButton,
-              visibleSlotIds: visibleSlotIds,
-              selectedSlotId: selectedSlotId,
-              onToggleRearrangeMode: onToggleRearrangeMode ?? () {},
-              onSelectSlot: onSelectSlot ?? (_) {},
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (isRearrangeMode)
+                  RoomRearrangeOverlay(
+                    visibleSlotIds: visibleSlotIds,
+                    selectedSlotId: selectedSlotId,
+                    onSelectSlot: onSelectSlot ?? (_) {},
+                  ),
+                if (showRearrangeButton)
+                  Align(
+                    alignment: const Alignment(1, 0.78),
+                    child: RoomRearrangeButton(
+                      active: isRearrangeMode,
+                      saving: isSaving,
+                      onPressed: onToggleRearrangeMode ?? () {},
+                    ),
+                  ),
+              ],
             ),
           ),
         ),

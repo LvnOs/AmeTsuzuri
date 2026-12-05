@@ -1,5 +1,6 @@
 import 'package:ame_tsuzuri/features/real_weather/presentation/real_weather_panel.dart';
 import 'package:ame_tsuzuri/features/room/presentation/widgets/rain_overlay.dart';
+import 'package:ame_tsuzuri/features/room/presentation/widgets/room_control_style.dart';
 import 'package:ame_tsuzuri/shared/model/season_type.dart';
 import 'package:ame_tsuzuri/shared/model/weather_type.dart';
 import 'package:flutter/material.dart';
@@ -33,7 +34,6 @@ class PrototypeControls extends StatelessWidget {
     required this.isRunning,
     required this.isPrototypeMode,
     required this.showWeather,
-    required this.compact,
     required this.onToggleDateMode,
     required this.onNextDay,
     required this.onOutdoorSeasonChanged,
@@ -47,7 +47,6 @@ class PrototypeControls extends StatelessWidget {
   final bool isRunning;
   final bool isPrototypeMode;
   final bool showWeather;
-  final bool compact;
   final VoidCallback onToggleDateMode;
   final VoidCallback onNextDay;
   final ValueChanged<SeasonType?> onOutdoorSeasonChanged;
@@ -108,30 +107,19 @@ class PrototypeControls extends StatelessWidget {
         }
       }
 
-      if (compact) {
-        return IconButton.filledTonal(
-          key: const ValueKey('roomSettings'),
-          tooltip: '設定',
-          onPressed: isRunning ? null : openSettings,
-          icon: const Icon(Icons.settings_outlined),
-        );
-      }
-      return FilledButton.tonalIcon(
+      return RoomControlButton(
         key: const ValueKey('roomSettings'),
-        style: FilledButton.styleFrom(
-          backgroundColor: const Color(0xECFFFAEC),
-          foregroundColor: const Color(0xFF554D43),
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-        ),
+        label: '設定',
+        icon: Icons.settings_outlined,
         onPressed: isRunning ? null : openSettings,
-        icon: const Icon(Icons.settings_outlined, size: 16),
-        label: const Text('設定'),
       );
     }
     return PopupMenuButton<PrototypeOperation>(
       key: const ValueKey('prototypeControls'),
       enabled: !isRunning,
       tooltip: 'テスト操作',
+      color: const Color(0xFFFFFAEC),
+      surfaceTintColor: Colors.transparent,
       onSelected: (operation) {
         switch (operation) {
           case PrototypeOperation.toggleDateMode:
@@ -204,19 +192,9 @@ class PrototypeControls extends StatelessWidget {
         );
         return [modeItem, ..._prototypeItems()];
       },
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: const Color(0xCCFFFAEC),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0x668A8175)),
-        ),
-        child: const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          child: Text(
-            'テスト',
-            style: TextStyle(fontSize: 12, color: Color(0xFF554D43)),
-          ),
-        ),
+      child: const RoomControlFace(
+        label: roomPrototypeLabel,
+        icon: Icons.science_outlined,
       ),
     );
   }

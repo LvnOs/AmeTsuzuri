@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'room_control_style.dart';
+
 const roomRearrangeSlotIds = [
   'living_room_desk_surface_left',
   'living_room_desk_surface_right',
@@ -13,189 +15,81 @@ const roomRearrangeSlotIds = [
 
 String roomRearrangeSlotLabel(String slotId) => _slotGeometry(slotId).label;
 
+Rect roomRearrangeSlotBounds(String slotId, Rect room) {
+  final geometry = _slotGeometry(slotId);
+  return geometry.alignment.inscribe(
+    Size(
+      room.width * geometry.widthFactor,
+      room.height * geometry.heightFactor,
+    ),
+    room,
+  );
+}
+
 class RoomRearrangeOverlay extends StatelessWidget {
   const RoomRearrangeOverlay({
     super.key,
-    required this.isRearrangeMode,
-    required this.isSaving,
-    required this.showRearrangeButton,
     required this.visibleSlotIds,
     required this.selectedSlotId,
-    required this.onToggleRearrangeMode,
     required this.onSelectSlot,
   });
 
-  final bool isRearrangeMode;
-  final bool isSaving;
-  final bool showRearrangeButton;
   final Iterable<String> visibleSlotIds;
   final String? selectedSlotId;
-  final VoidCallback onToggleRearrangeMode;
   final ValueChanged<String> onSelectSlot;
 
   @override
-  Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        if (isRearrangeMode)
-          const Positioned.fill(
-            child: AbsorbPointer(
-              key: ValueKey('rearrangeInteractionBlocker'),
-              child: ColoredBox(color: Colors.transparent),
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      const AbsorbPointer(
+        key: ValueKey('rearrangeInteractionBlocker'),
+        child: ColoredBox(color: Colors.transparent),
+      ),
+      Stack(
+        key: const ValueKey('rearrangeSlotLayer'),
+        fit: StackFit.expand,
+        children: [
+          for (final slotId in visibleSlotIds)
+            _RearrangeSlotTarget(
+              slotId: slotId,
+              geometry: _slotGeometry(slotId),
+              isSelected: selectedSlotId == slotId,
+              onTap: () => onSelectSlot(slotId),
             ),
-          ),
-        if (isRearrangeMode && showRearrangeButton)
-          Stack(
-            key: const ValueKey('rearrangeSlotLayer'),
-            fit: StackFit.expand,
-            children: [
-              for (final slotId in visibleSlotIds)
-                _RearrangeSlotTarget(
-                  slotId: slotId,
-                  geometry: _slotGeometry(slotId),
-                  isSelected: selectedSlotId == slotId,
-                  onTap: () => onSelectSlot(slotId),
-                ),
-            ],
-          ),
-        if (showRearrangeButton)
-          Align(
-            alignment: const Alignment(1, 0.50),
-            child: _RearrangeModeTag(
-              isRearrangeMode: isRearrangeMode,
-              isSaving: isSaving,
-              onPressed: onToggleRearrangeMode,
-            ),
-          ),
-      ],
-    );
-  }
+        ],
+      ),
+    ],
+  );
 }
 
-class _RearrangeModeTag extends StatelessWidget {
-  const _RearrangeModeTag({
-    required this.isRearrangeMode,
-    required this.isSaving,
+class RoomRearrangeButton extends StatelessWidget {
+  const RoomRearrangeButton({
+    super.key,
+    required this.active,
+    required this.saving,
     required this.onPressed,
   });
 
-  static const _paperColor = Color(0xE8FFFAEE);
-  static const _activePaperColor = Color(0xF5FFFAEE);
-  static const _inkColor = Color(0xFF463D33);
-  static const _mutedSageColor = Color(0xFF596C51);
-  static const _borderColor = Color(0x73766B5E);
-  static const _activeBorderColor = Color(0xB36F604E);
-  static const _shadowColor = Color(0x1F3D342B);
-  static const _tabBorderRadius = BorderRadius.only(
-    topLeft: Radius.circular(6),
-    bottomLeft: Radius.circular(6),
-    topRight: Radius.circular(1),
-    bottomRight: Radius.circular(1),
-  );
-
-  final bool isRearrangeMode;
-  final bool isSaving;
+  final bool active;
+  final bool saving;
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) {
-    final enabled = !isSaving;
-    return Semantics(
-      key: const ValueKey('rearrangeModeSemantics'),
-      label: isRearrangeMode ? '模様替えを終了' : '模様替えを開始',
-      enabled: enabled,
-      child: SizedBox(
-        width: 64,
-        height: 44,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Positioned.fill(
-              top: isRearrangeMode ? 3 : 6,
-              bottom: isRearrangeMode ? 3 : 6,
-              child: DecoratedBox(
-                key: const ValueKey('rearrangeModeTag'),
-                decoration: BoxDecoration(
-                  color: isRearrangeMode ? _activePaperColor : _paperColor,
-                  border: Border.all(
-                    color: isRearrangeMode ? _activeBorderColor : _borderColor,
-                    width: isRearrangeMode ? 1.2 : 1,
-                  ),
-                  borderRadius: _tabBorderRadius,
-                  boxShadow: const [
-                    BoxShadow(
-                      color: _shadowColor,
-                      blurRadius: 3,
-                      offset: Offset(-1, 1),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            TextButton(
-              key: const ValueKey('rearrangeModeButton'),
-              onPressed: enabled ? onPressed : null,
-              style: TextButton.styleFrom(
-                foregroundColor: _inkColor,
-                disabledForegroundColor: const Color(0x80463D33),
-                backgroundColor: Colors.transparent,
-                overlayColor: const Color(0x24596C51),
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                shape: RoundedRectangleBorder(borderRadius: _tabBorderRadius),
-                visualDensity: VisualDensity.compact,
-              ),
-              child: ExcludeSemantics(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: isRearrangeMode
-                      ? const Column(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              '模様替え中',
-                              key: ValueKey('rearrangeModeStatusText'),
-                              style: TextStyle(
-                                color: _mutedSageColor,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w500,
-                                height: 1,
-                                letterSpacing: 0.2,
-                              ),
-                            ),
-                            SizedBox(height: 2),
-                            Text(
-                              'おわる',
-                              key: ValueKey('rearrangeModeActionText'),
-                              style: TextStyle(
-                                color: _inkColor,
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w500,
-                                height: 1,
-                                letterSpacing: 0.2,
-                              ),
-                            ),
-                          ],
-                        )
-                      : const Text(
-                          '模様替え',
-                          key: ValueKey('rearrangeModeActionText'),
-                          style: TextStyle(
-                            color: _inkColor,
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w500,
-                            letterSpacing: 0.2,
-                          ),
-                        ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Semantics(
+    key: const ValueKey('rearrangeModeSemantics'),
+    label: active ? '模様替えを終了' : '模様替えを開始',
+    enabled: !saving,
+    child: RoomControlButton(
+      key: const ValueKey('rearrangeModeButton'),
+      label: active ? roomEditDone : roomEditLabel,
+      subtitle: active ? roomEditActive : null,
+      icon: active ? Icons.check : Icons.chair_outlined,
+      selected: active,
+      onPressed: saving ? null : onPressed,
+      excludeLabelFromSemantics: true,
+    ),
+  );
 }
 
 class _RearrangeSlotTarget extends StatelessWidget {
@@ -219,12 +113,12 @@ class _RearrangeSlotTarget extends StatelessWidget {
         widthFactor: geometry.widthFactor,
         heightFactor: geometry.heightFactor,
         child: Semantics(
+          identifier: 'room-furniture-slot-$slotId',
           button: true,
           selected: isSelected,
           label: '${geometry.label}を選ぶ',
-          child: GestureDetector(
+          child: InkWell(
             key: ValueKey('rearrangeSlotTapArea-$slotId'),
-            behavior: HitTestBehavior.opaque,
             onTap: onTap,
             child: Center(
               child: SizedBox.square(

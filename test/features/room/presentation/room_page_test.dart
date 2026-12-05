@@ -1201,19 +1201,10 @@ void main() {
         final buttonRect = tester.getRect(
           find.byKey(const ValueKey('rearrangeModeButton')),
         );
-        final roomCanvas = find.byWidgetPredicate(
-          (widget) =>
-              widget is AspectRatio &&
-              (widget.aspectRatio - (390 / 700)).abs() < 0.0001,
-        );
-        expect(roomCanvas, findsOneWidget);
+        final roomCanvas = find.byKey(const ValueKey('roomScene'));
         final roomRect = tester.getRect(roomCanvas);
-        expect(
-          buttonRect.bottom,
-          lessThan(roomRect.top + roomRect.height * .79),
-        );
-        expect(buttonRect.right, closeTo(roomRect.right, 0.01));
-        expect(buttonRect.width, 64);
+        expect(roomRect.width / roomRect.height, closeTo(390 / 700, 0.0001));
+        expect(buttonRect.width, greaterThanOrEqualTo(44));
         expect(buttonRect.height, greaterThanOrEqualTo(44));
         for (final key in const [
           'prototypeControls',
@@ -1237,16 +1228,24 @@ void main() {
           final target = find.byKey(ValueKey('rearrangeSlotTapArea-$slotId'));
           expect(target, findsOneWidget);
           final rect = tester.getRect(target);
-          expect(rect.left, greaterThanOrEqualTo(0));
-          expect(rect.top, greaterThanOrEqualTo(0));
-          expect(rect.right, lessThanOrEqualTo(size.width));
-          expect(rect.bottom, lessThanOrEqualTo(size.height));
+          final roomScroll = find.byKey(const ValueKey('roomScroll'));
+          final viewport = roomScroll.evaluate().isEmpty
+              ? roomRect
+              : tester.getRect(roomScroll);
+          final visibleTarget = rect.intersect(viewport);
+          if (!visibleTarget.isEmpty) {
+            expect(
+              buttonRect.overlaps(visibleTarget),
+              isFalse,
+              reason: '$slotId at $size',
+            );
+          }
           final markerRect = tester.getRect(
             find.byKey(ValueKey('rearrangeSlotMarker-$slotId')),
           );
           expect(rect.contains(markerRect.center), isTrue);
           expect(
-            buttonRect.overlaps(markerRect),
+            buttonRect.overlaps(markerRect.intersect(viewport)),
             isFalse,
             reason: '$slotId at $size',
           );
