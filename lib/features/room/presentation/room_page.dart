@@ -323,6 +323,8 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
   late final AnimationController _arrivalController;
   late final AnimationController _tutorialGlowController;
   late final AnimationController _tutorialMoveController;
+  // Reparent the scene without losing its displayed background frame.
+  final _roomLayersKey = GlobalKey();
   final _windowHangingReactionKey = GlobalKey<FurnitureReactionState>();
   final _flowerReactionKey = GlobalKey<FurnitureReactionState>();
   final _chairReactionKey = GlobalKey<FurnitureReactionState>();
@@ -485,6 +487,7 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
         _tutorialMove == _TutorialMove.none;
 
     final room = _RoomBackgroundLayers(
+      key: _roomLayersKey,
       season:
           (isPrototypeMode ? _outdoorSeasonOverride : null) ??
           appDateProvider.currentSeason,
@@ -1456,6 +1459,7 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
 
 class _RoomBackgroundLayers extends StatelessWidget {
   const _RoomBackgroundLayers({
+    super.key,
     required this.season,
     required this.outdoorSeasonSelection,
     required this.effectiveWeather,
