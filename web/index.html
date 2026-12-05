@@ -29,6 +29,13 @@
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
+  <style>
+    /* Flutter Web lays the invisible button name out as DOM text. Keep that
+       text from extending the pointer target beyond its furniture slot. */
+    [flt-semantics-identifier^="room-furniture-slot-"] {
+      overflow: hidden !important;
+    }
+  </style>
   <title>ame_tsuzuri</title>
   <link rel="manifest" href="manifest.json">
 </head>

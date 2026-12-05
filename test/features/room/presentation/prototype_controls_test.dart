@@ -194,6 +194,34 @@ void main() {
     expect(find.byType(AutumnLeafEffect), findsNothing);
   });
 
+  testWidgets('短い画面との往復中も読み込み待ちの背景と季節演出を保つ', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    outdoorFrameStream(SeasonType.summer).complete();
+    final autumn = outdoorFrameStream(SeasonType.autumn);
+    await _pumpPrototypeRoom(tester);
+    await _selectPrototypeOperation(tester, 'prototypeOutdoorAutumn');
+    expectOutdoorFrame(tester, SeasonType.summer);
+
+    tester.view.physicalSize = const Size(320, 360);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('roomScroll')), findsOneWidget);
+    expectOutdoorFrame(tester, SeasonType.summer);
+    expect(find.byType(AutumnLeafEffect), findsNothing);
+
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('roomScroll')), findsNothing);
+    expectOutdoorFrame(tester, SeasonType.summer);
+
+    autumn.complete();
+    await tester.pump();
+    expectOutdoorFrame(tester, SeasonType.autumn);
+    expect(find.byType(AutumnLeafEffect), findsOneWidget);
+  });
+
   testWidgets('Letter季節overrideは春夏秋冬を選べて翌日配達に反映する', (tester) async {
     const cases = {
       'prototypeLetterSpring': 'spring_01',

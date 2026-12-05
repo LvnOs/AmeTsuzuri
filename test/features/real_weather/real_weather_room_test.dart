@@ -196,10 +196,9 @@ void main() {
       final audio = tester.element(controls).read<AmbientSoundProvider>();
       final sound = find.byKey(const ValueKey('ambientSoundButton'));
       final settings = find.byKey(const ValueKey('roomSettings'));
-      final scene = find.byWidgetPredicate(
-        (w) => w is AspectRatio && (w.aspectRatio - 390 / 700).abs() < 0.0001,
-      );
+      final scene = find.byKey(const ValueKey('roomScene'));
       final rect = tester.getRect(scene);
+      expect(rect.width / rect.height, closeTo(390 / 700, 0.0001));
       expect(settings.hitTestable(), findsOneWidget);
       expect(sound.hitTestable(), findsOneWidget);
       expect(tester.getRect(settings).overlaps(tester.getRect(sound)), isFalse);
@@ -243,24 +242,32 @@ void main() {
       final creditRect = tester.getRect(
         find.ancestor(of: credit, matching: find.byType(InkWell)).first,
       );
-      for (final target in [
+      for (final control in [
         sound,
         settings,
         find.byKey(const ValueKey('rearrangeModeButton')),
+      ]) {
+        expect(creditRect.overlaps(tester.getRect(control)), isFalse);
+      }
+      final scroll = find.byKey(const ValueKey('roomScroll'));
+      final visibleRoom = scroll.evaluate().isEmpty
+          ? rect
+          : tester.getRect(scroll);
+      for (final target in [
         post,
         find.byKey(const ValueKey('bookshelfTapArea')),
         find.byKey(const ValueKey('bottleTapArea')),
       ]) {
-        expect(
-          creditRect.overlaps(tester.getRect(target)),
-          isFalse,
-          reason: '$target: ${tester.getRect(target)} overlaps $creditRect',
-        );
+        final visibleTarget = tester.getRect(target).intersect(visibleRoom);
+        if (!visibleTarget.isEmpty) {
+          expect(creditRect.overlaps(visibleTarget), isFalse);
+        }
       }
-      expect(rect.contains(creditRect.center), isTrue);
-      expect(creditRect.left, closeTo(rect.left + 6, .01));
-      expect(creditRect.bottom, closeTo(rect.bottom - 4, .01));
-      expect(creditRect.top, greaterThan(rect.top + rect.height * .7));
+      expect(creditRect.center.dx, lessThan(size.width / 2));
+      expect(
+        creditRect.top,
+        greaterThan(visibleRoom.top + visibleRoom.height * .7),
+      );
       final date = tester.element(controls).read<AppDateProvider>();
       await date.setPrototypeMode(true);
       await tester.pump();

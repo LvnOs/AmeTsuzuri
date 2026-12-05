@@ -19,6 +19,8 @@ import 'package:ame_tsuzuri/features/room/presentation/widgets/furniture_reactio
 import 'package:ame_tsuzuri/features/room/presentation/widgets/interaction_hint_marker.dart';
 import 'package:ame_tsuzuri/features/room/presentation/widgets/last_raindrop.dart';
 import 'package:ame_tsuzuri/features/room/presentation/widgets/rain_overlay.dart';
+import 'package:ame_tsuzuri/features/room/presentation/widgets/room_control_layout.dart';
+import 'package:ame_tsuzuri/features/room/presentation/widgets/room_control_style.dart';
 import 'package:ame_tsuzuri/features/room/presentation/widgets/room_furniture_layers.dart';
 import 'package:ame_tsuzuri/features/room/presentation/widgets/room_furniture_picker_sheet.dart';
 import 'package:ame_tsuzuri/features/room/presentation/widgets/room_outdoor_background.dart';
@@ -87,9 +89,6 @@ class RoomPage extends StatefulWidget {
   final FurnitureRepository? furnitureRepository;
 
   static const String _tutorialLetterId = 'tutorial_001';
-
-  static const double _designWidth = 390;
-  static const double _designHeight = 700;
 
   // Outdoor composition tuning. Keep x/y in the -1.0 to 1.0 Alignment range.
   static const Alignment _outdoorAlignment = Alignment(0.02, -0.94);
@@ -324,6 +323,8 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
   late final AnimationController _arrivalController;
   late final AnimationController _tutorialGlowController;
   late final AnimationController _tutorialMoveController;
+  // Reparent the scene without losing its displayed background frame.
+  final _roomLayersKey = GlobalKey();
   final _windowHangingReactionKey = GlobalKey<FurnitureReactionState>();
   final _flowerReactionKey = GlobalKey<FurnitureReactionState>();
   final _chairReactionKey = GlobalKey<FurnitureReactionState>();
@@ -485,73 +486,66 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
         !_isPrototypeOperationRunning &&
         _tutorialMove == _TutorialMove.none;
 
+    final room = _RoomBackgroundLayers(
+      key: _roomLayersKey,
+      season:
+          (isPrototypeMode ? _outdoorSeasonOverride : null) ??
+          appDateProvider.currentSeason,
+      outdoorSeasonSelection: _outdoorSeasonSelection,
+      effectiveWeather: effectiveWeather,
+      showWeatherCredit:
+          effectiveWeather != null &&
+          realWeather?.source == RealWeatherSource.openMeteo,
+      previousWeather: previousWeather,
+      weatherDate: hasWeatherForToday ? today : null,
+      isTutorialCompleted: readLetterProvider.tutorialCompleted,
+      rainIntensityOverride: isPrototypeMode ? _rainIntensityOverride : null,
+      hasDeliveredLetter: showLetter,
+      isArrivalAnimating: _isArrivalAnimating,
+      arrivalAnimation: _arrivalController,
+      tutorialTarget: visibleTutorialTarget,
+      tutorialGlowAnimation: _tutorialGlowController,
+      tutorialMove: _tutorialMove,
+      tutorialMoveAnimation: _tutorialMoveController,
+      isRearrangeMode: _isRearrangeMode,
+      selectedRearrangeSlotId: _selectedRearrangeSlotId,
+      isRearrangeSaving: _isRearrangeSaving,
+      showRearrangeButton: showRearrangeButton,
+      onToggleRearrangeMode: _toggleRearrangeMode,
+      onSelectRearrangeSlot: _selectRearrangeSlot,
+      purchasedFurnitureIds: catalogProvider.purchasedFurnitureIds,
+      placedFurnitureIds: placedFurnitureProvider.placedFurnitureIds,
+      furnituresFuture: _furnituresFuture,
+      deskSurfaceLeftFurnitureId: deskSurfaceLeftFurnitureId,
+      deskSurfaceRightFurnitureId: deskSurfaceRightFurnitureId,
+      windowShelfDecorFurnitureId: windowShelfDecorFurnitureId,
+      windowHangingDecorFurnitureId: windowHangingDecorFurnitureId,
+      flowerFurnitureId: flowerFurnitureId,
+      floorRugFurnitureId: floorRugFurnitureId,
+      chairFurnitureId: chairFurnitureId,
+      curtainFurnitureId: curtainFurnitureId,
+      windowHangingReactionKey: _windowHangingReactionKey,
+      flowerReactionKey: _flowerReactionKey,
+      chairReactionKey: _chairReactionKey,
+      onTapBottle: _onTapBottle,
+      onTapBookshelf: _onTapBookshelf,
+      onTapLetter: _onTapLetter,
+      onTapPost: _onTapPost,
+      isPrototypeOperationRunning:
+          _isPrototypeOperationRunning || !appDateProvider.isLoaded,
+      isPrototypeMode: isPrototypeMode,
+      onToggleDateMode: _toggleDateMode,
+      onMoveToNextDay: _moveToNextDay,
+      onOutdoorSeasonChanged: _setOutdoorSeasonOverride,
+      letterSeasonOverride: _letterSeasonOverride,
+      onLetterSeasonChanged: _setLetterSeasonOverride,
+      onWeatherChanged: _setWeatherOverride,
+      onRainIntensityChanged: _setRainIntensityOverride,
+      onResetPrototype: _confirmPrototypeReset,
+    );
     return Scaffold(
       backgroundColor: Colors.black,
-      body: SafeArea(
-        child: Center(
-          child: AspectRatio(
-            aspectRatio: RoomPage._designWidth / RoomPage._designHeight,
-            child: _RoomBackgroundLayers(
-              season:
-                  (isPrototypeMode ? _outdoorSeasonOverride : null) ??
-                  appDateProvider.currentSeason,
-              outdoorSeasonSelection: _outdoorSeasonSelection,
-              effectiveWeather: effectiveWeather,
-              showWeatherCredit:
-                  effectiveWeather != null &&
-                  realWeather?.source == RealWeatherSource.openMeteo,
-              previousWeather: previousWeather,
-              weatherDate: hasWeatherForToday ? today : null,
-              isTutorialCompleted: readLetterProvider.tutorialCompleted,
-              rainIntensityOverride: isPrototypeMode
-                  ? _rainIntensityOverride
-                  : null,
-              hasDeliveredLetter: showLetter,
-              isArrivalAnimating: _isArrivalAnimating,
-              arrivalAnimation: _arrivalController,
-              tutorialTarget: visibleTutorialTarget,
-              tutorialGlowAnimation: _tutorialGlowController,
-              tutorialMove: _tutorialMove,
-              tutorialMoveAnimation: _tutorialMoveController,
-              isRearrangeMode: _isRearrangeMode,
-              selectedRearrangeSlotId: _selectedRearrangeSlotId,
-              isRearrangeSaving: _isRearrangeSaving,
-              showRearrangeButton: showRearrangeButton,
-              onToggleRearrangeMode: _toggleRearrangeMode,
-              onSelectRearrangeSlot: _selectRearrangeSlot,
-              purchasedFurnitureIds: catalogProvider.purchasedFurnitureIds,
-              placedFurnitureIds: placedFurnitureProvider.placedFurnitureIds,
-              furnituresFuture: _furnituresFuture,
-              deskSurfaceLeftFurnitureId: deskSurfaceLeftFurnitureId,
-              deskSurfaceRightFurnitureId: deskSurfaceRightFurnitureId,
-              windowShelfDecorFurnitureId: windowShelfDecorFurnitureId,
-              windowHangingDecorFurnitureId: windowHangingDecorFurnitureId,
-              flowerFurnitureId: flowerFurnitureId,
-              floorRugFurnitureId: floorRugFurnitureId,
-              chairFurnitureId: chairFurnitureId,
-              curtainFurnitureId: curtainFurnitureId,
-              windowHangingReactionKey: _windowHangingReactionKey,
-              flowerReactionKey: _flowerReactionKey,
-              chairReactionKey: _chairReactionKey,
-              onTapBottle: _onTapBottle,
-              onTapBookshelf: _onTapBookshelf,
-              onTapLetter: _onTapLetter,
-              onTapPost: _onTapPost,
-              isPrototypeOperationRunning:
-                  _isPrototypeOperationRunning || !appDateProvider.isLoaded,
-              isPrototypeMode: isPrototypeMode,
-              onToggleDateMode: _toggleDateMode,
-              onMoveToNextDay: _moveToNextDay,
-              onOutdoorSeasonChanged: _setOutdoorSeasonOverride,
-              letterSeasonOverride: _letterSeasonOverride,
-              onLetterSeasonChanged: _setLetterSeasonOverride,
-              onWeatherChanged: _setWeatherOverride,
-              onRainIntensityChanged: _setRainIntensityOverride,
-              onResetPrototype: _confirmPrototypeReset,
-            ),
-          ),
-        ),
-      ),
+      body: SafeArea(child: room.withControls(context)),
     );
   }
 
@@ -1465,6 +1459,7 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
 
 class _RoomBackgroundLayers extends StatelessWidget {
   const _RoomBackgroundLayers({
+    super.key,
     required this.season,
     required this.outdoorSeasonSelection,
     required this.effectiveWeather,
@@ -1579,8 +1574,6 @@ class _RoomBackgroundLayers extends StatelessWidget {
     Widget outdoorBackground,
     SeasonType? displayedSeason,
   ) {
-    final ambientSound = context.watch<AmbientSoundProvider?>();
-
     return LayoutBuilder(
       builder: (context, constraints) {
         return ClipRect(
@@ -1875,92 +1868,78 @@ class _RoomBackgroundLayers extends StatelessWidget {
                     );
 
                     return RoomRearrangeOverlay(
-                      isRearrangeMode: true,
-                      isSaving: isRearrangeSaving,
-                      showRearrangeButton: showRearrangeButton,
-                      visibleSlotIds: visibleSlotIds,
+                      visibleSlotIds: showRearrangeButton
+                          ? visibleSlotIds
+                          : const [],
                       selectedSlotId: selectedRearrangeSlotId,
-                      onToggleRearrangeMode: onToggleRearrangeMode,
                       onSelectSlot: onSelectRearrangeSlot,
                     );
                   },
-                )
-              else
-                RoomRearrangeOverlay(
-                  isRearrangeMode: false,
-                  isSaving: isRearrangeSaving,
-                  showRearrangeButton: showRearrangeButton,
-                  visibleSlotIds: const <String>[],
-                  selectedSlotId: selectedRearrangeSlotId,
-                  onToggleRearrangeMode: onToggleRearrangeMode,
-                  onSelectSlot: onSelectRearrangeSlot,
                 ),
-              if (showWeatherCredit)
-                Positioned(
-                  left: 6,
-                  bottom: 4,
-                  child: Semantics(
-                    link: true,
-                    linkUrl: Uri.parse(_openMeteoUrl),
-                    child: Material(
-                      color: const Color(0xE6FFFAEC),
-                      borderRadius: BorderRadius.circular(12),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: () => weather_platform.openCredit(_openMeteoUrl),
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 10,
-                          ),
-                          child: Text(
-                            '天気データ：Open-Meteo',
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: Color(0xFF554D43),
-                              decoration: TextDecoration.underline,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              if (ambientSound != null)
-                Positioned(
-                  left: constraints.maxWidth < 280 ? 0 : 10,
-                  top: 4,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: constraints.maxWidth * .65,
-                    ),
-                    child: _AmbientSoundButton(ambientSound: ambientSound),
-                  ),
-                ),
-              Positioned(
-                right: constraints.maxWidth < 280 ? 0 : 10,
-                top: 10,
-                child: PrototypeControls(
-                  isRunning: isPrototypeOperationRunning,
-                  compact: constraints.maxWidth < 280,
-                  showWeather: showRearrangeButton && !isRearrangeMode,
-                  isPrototypeMode: isPrototypeMode,
-                  onToggleDateMode: onToggleDateMode,
-                  onNextDay: onMoveToNextDay,
-                  onOutdoorSeasonChanged: onOutdoorSeasonChanged,
-                  letterSeasonOverride: letterSeasonOverride,
-                  onLetterSeasonChanged: onLetterSeasonChanged,
-                  onWeatherChanged: onWeatherChanged,
-                  onRainIntensityChanged: onRainIntensityChanged,
-                  onReset: onResetPrototype,
-                ),
-              ),
             ],
           ),
         );
       },
     );
   }
+
+  Widget withControls(BuildContext context) {
+    final ambient = context.watch<AmbientSoundProvider?>();
+    return RoomControlLayout(
+      room: this,
+      sound: ambient == null
+          ? null
+          : _AmbientSoundButton(ambientSound: ambient),
+      settings: _prototypeControls(),
+      credit: showWeatherCredit ? _weatherCredit() : null,
+      rearrange: showRearrangeButton
+          ? RoomRearrangeButton(
+              active: isRearrangeMode,
+              saving: isRearrangeSaving,
+              onPressed: onToggleRearrangeMode,
+            )
+          : null,
+    );
+  }
+
+  Widget _weatherCredit() => Semantics(
+    link: true,
+    linkUrl: Uri.parse(_openMeteoUrl),
+    child: Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onTap: () => weather_platform.openCredit(_openMeteoUrl),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          alignment: Alignment.bottomLeft,
+          padding: const EdgeInsets.only(bottom: 5),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: const Color(0xCFFFF8E8),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: const Text(roomWeatherCredit, style: roomCreditStyle),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _prototypeControls() => PrototypeControls(
+    isRunning: isPrototypeOperationRunning,
+    showWeather: showRearrangeButton && !isRearrangeMode,
+    isPrototypeMode: isPrototypeMode,
+    onToggleDateMode: onToggleDateMode,
+    onNextDay: onMoveToNextDay,
+    onOutdoorSeasonChanged: onOutdoorSeasonChanged,
+    letterSeasonOverride: letterSeasonOverride,
+    onLetterSeasonChanged: onLetterSeasonChanged,
+    onWeatherChanged: onWeatherChanged,
+    onRainIntensityChanged: onRainIntensityChanged,
+    onReset: onResetPrototype,
+  );
 }
 
 class _AmbientSoundButton extends StatelessWidget {
@@ -1978,45 +1957,20 @@ class _AmbientSoundButton extends StatelessWidget {
         Icons.water_drop_outlined,
       ),
       AmbientSoundUiState.resumeRequired => ('雨音を再開', Icons.play_arrow_rounded),
-      AmbientSoundUiState.temporarilyPaused => ('雨音 一時停止', Icons.pause_rounded),
+      AmbientSoundUiState.temporarilyPaused => (
+        roomSoundPaused,
+        Icons.pause_rounded,
+      ),
     };
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: const Color(0xD9FFF8E8),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0x667A6548)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x263D342B),
-            blurRadius: 6,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: TextButton.icon(
-        key: const ValueKey('ambientSoundButton'),
-        onPressed: ambientSound.isLoaded
-            ? () {
-                unawaited(ambientSound.handleUserTap().catchError((_) {}));
-              }
-            : null,
-        style: TextButton.styleFrom(
-          foregroundColor: const Color(0xFF4A4034),
-          disabledForegroundColor: const Color(0x994A4034),
-          minimumSize: const Size(44, 44),
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          visualDensity: VisualDensity.compact,
-          textStyle: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.2,
-          ),
-        ),
-        icon: Icon(icon, size: 17),
-        label: Text(label),
-      ),
+    return RoomControlButton(
+      key: const ValueKey('ambientSoundButton'),
+      label: label,
+      icon: icon,
+      selected: ambientSound.uiState != AmbientSoundUiState.off,
+      onPressed: ambientSound.isLoaded
+          ? () => unawaited(ambientSound.handleUserTap().catchError((_) {}))
+          : null,
     );
   }
 }
