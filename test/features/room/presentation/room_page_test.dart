@@ -1188,6 +1188,7 @@ void main() {
         Size(320, 700),
         Size(375, 640),
         Size(390, 700),
+        Size(390, 844),
         Size(430, 700),
         Size(1280, 800),
       ]) {
@@ -1223,6 +1224,10 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('rearrangeModeButton')));
         await tester.pump();
         await tester.pump();
+        final activeButtonRect = tester.getRect(
+          find.byKey(const ValueKey('rearrangeModeButton')),
+        );
+        expect(tester.getRect(roomCanvas), roomRect);
         final markerRects = <({String slotId, Rect rect})>[];
         for (final slotId in _rearrangeSlotIds) {
           final target = find.byKey(ValueKey('rearrangeSlotTapArea-$slotId'));
@@ -1234,8 +1239,9 @@ void main() {
               : tester.getRect(roomScroll);
           final visibleTarget = rect.intersect(viewport);
           if (!visibleTarget.isEmpty) {
+            expect(buttonRect.overlaps(visibleTarget), isFalse);
             expect(
-              buttonRect.overlaps(visibleTarget),
+              activeButtonRect.overlaps(visibleTarget),
               isFalse,
               reason: '$slotId at $size',
             );
@@ -1245,7 +1251,7 @@ void main() {
           );
           expect(rect.contains(markerRect.center), isTrue);
           expect(
-            buttonRect.overlaps(markerRect.intersect(viewport)),
+            activeButtonRect.overlaps(markerRect.intersect(viewport)),
             isFalse,
             reason: '$slotId at $size',
           );
@@ -1269,6 +1275,13 @@ void main() {
           expect(rect.width, greaterThanOrEqualTo(roomRect.width * .17));
           expect(rect.height, greaterThanOrEqualTo(roomRect.height * .17));
         }
+        await tester.tap(find.byKey(const ValueKey('rearrangeModeButton')));
+        await tester.pump();
+        expect(tester.getRect(roomCanvas), roomRect);
+        expect(
+          tester.getRect(find.byKey(const ValueKey('rearrangeModeButton'))),
+          buttonRect,
+        );
         expect(tester.takeException(), isNull);
 
         await tester.pumpWidget(const SizedBox.shrink());
