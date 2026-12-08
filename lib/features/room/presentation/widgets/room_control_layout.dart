@@ -23,7 +23,6 @@ class RoomControlLayout extends StatelessWidget {
 
   static const _aspectRatio = 390 / 700;
   static const _minimumRoomWidth = 200.0;
-  static const _rearrangeAlignment = Alignment(1, 0.78);
   static const _edge = 6.0;
   static const _horizontalEdge = 3.0;
   static const _gap = 4.0;
@@ -138,7 +137,8 @@ class RoomControlLayout extends StatelessWidget {
           // The tutorial guide can start at 10% even when rearrange is hidden.
           return !left.overlaps(right) &&
               left.bottom <= room.top + room.height * 0.10 &&
-              _clearOfSlots(room, left, right);
+              _clearOfSlots(room, left) &&
+              _clearOfSlots(room, right);
         }
 
         bool inRoomBottom(Rect room) {
@@ -149,16 +149,19 @@ class RoomControlLayout extends StatelessWidget {
             creditHeight,
           );
           final right = Rect.fromLTWH(
-            room.right - _inRoomMargin - editWidth,
-            room.top +
-                (room.height - editHeight) * (_rearrangeAlignment.y + 1) / 2,
+            room.right - _horizontalEdge - editWidth,
+            room.bottom - _gap - editHeight,
             editWidth,
             editHeight,
           );
-          return !left.overlaps(right) &&
-              room.contains(left.topLeft) &&
-              room.contains(right.topLeft) &&
-              _clearOfSlots(room, left, right);
+          // Only check slot collisions against a visible credit. Furniture art
+          // can overlap the button as long as the interactive slots stay clear.
+          return room.contains(right.topLeft) &&
+              _clearOfSlots(room, right) &&
+              (credit == null ||
+                  (!left.overlaps(right) &&
+                      room.contains(left.topLeft) &&
+                      _clearOfSlots(room, left)));
         }
 
         final topOutside = !inRoomTop(roomBounds);
@@ -303,16 +306,10 @@ class RoomControlLayout extends StatelessWidget {
                   inside: false,
                 )
               else
-                // Align uses the actual control height for the B-3 position.
-                Positioned.fromRect(
-                  rect: roomBounds,
-                  child: Align(
-                    alignment: _rearrangeAlignment,
-                    child: Padding(
-                      padding: const EdgeInsets.only(right: _inRoomMargin),
-                      child: button,
-                    ),
-                  ),
+                Positioned(
+                  right: screen.width - roomBounds.right + _horizontalEdge,
+                  bottom: screen.height - roomBounds.bottom + _gap,
+                  child: button,
                 ),
           ],
         );
@@ -320,10 +317,7 @@ class RoomControlLayout extends StatelessWidget {
     );
   }
 
-  bool _clearOfSlots(Rect room, Rect left, Rect right) {
-    return roomRearrangeSlotIds.every((id) {
-      final slot = roomRearrangeSlotBounds(id, room);
-      return !slot.overlaps(left) && !slot.overlaps(right);
-    });
-  }
+  bool _clearOfSlots(Rect room, Rect control) => roomRearrangeSlotIds.every(
+    (id) => !roomRearrangeSlotBounds(id, room).overlaps(control),
+  );
 }

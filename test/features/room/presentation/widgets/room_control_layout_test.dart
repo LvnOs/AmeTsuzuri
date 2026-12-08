@@ -27,12 +27,24 @@ void main() {
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
+        final phonePortrait =
+            size == const Size(390, 844) || size == const Size(320, 640);
+        final safePadding = phonePortrait
+            ? const EdgeInsets.only(top: 24, bottom: 16)
+            : EdgeInsets.zero;
+        tester.view.padding = FakeViewPadding(
+          top: safePadding.top,
+          bottom: safePadding.bottom,
+        );
+        addTearDown(tester.view.resetPadding);
+        final pickedSlots = <String>[];
         Future<void> pump({
           bool active = false,
           bool attribution = true,
         }) async {
           await tester.pumpWidget(
             MaterialApp(
+              builder: (_, child) => SafeArea(child: child!),
               home: Scaffold(
                 body: MediaQuery(
                   data: MediaQueryData(
@@ -55,7 +67,7 @@ void main() {
                             RoomRearrangeOverlay(
                               visibleSlotIds: roomRearrangeSlotIds,
                               selectedSlotId: null,
-                              onSelectSlot: (_) {},
+                              onSelectSlot: pickedSlots.add,
                             ),
                         ],
                       ),
@@ -109,10 +121,16 @@ void main() {
           size == const Size(320, 360) ? findsOneWidget : findsNothing,
         );
         final activeEdit = tester.getRect(find.byKey(edit));
-        expect(activeEdit.top, closeTo(normalEdit.top, .5));
-        final leftIsFixed = (activeEdit.left - normalEdit.left).abs() < .5;
-        final rightIsFixed = (activeEdit.right - normalEdit.right).abs() < .5;
-        expect(leftIsFixed || rightIsFixed, isTrue);
+        expect(
+          (activeEdit.top - normalEdit.top).abs() < .5 ||
+              (activeEdit.bottom - normalEdit.bottom).abs() < .5,
+          isTrue,
+        );
+        expect(
+          (activeEdit.right - normalEdit.right).abs() < .5 ||
+              (activeEdit.left - normalEdit.left).abs() < .5,
+          isTrue,
+        );
 
         final controls = [
           sound,
@@ -124,6 +142,11 @@ void main() {
           final rect = controls[i];
           expect(rect.width, greaterThanOrEqualTo(44));
           expect(rect.height, greaterThanOrEqualTo(44));
+          expect(rect.top, greaterThanOrEqualTo(safePadding.top));
+          expect(
+            rect.bottom,
+            lessThanOrEqualTo(size.height - safePadding.bottom),
+          );
           for (final other in controls.skip(i + 1)) {
             expect(rect.overlaps(other), isFalse);
           }
@@ -146,10 +169,31 @@ void main() {
           if (!visible.isEmpty) {
             expect(controls.any((rect) => rect.overlaps(visible)), isFalse);
           }
+          if (sceneViewport.contains(target.center)) {
+            await tester.tapAt(target.center);
+            expect(pickedSlots.last, slot);
+          }
         }
         await pump(attribution: false);
-        expect(tester.getRect(find.byKey(edit)), normalEdit);
-        expect(tester.getRect(find.byKey(scene)), normalRoom);
+        if (phonePortrait && scale == 1) {
+          final roomWithoutCredit = tester.getRect(find.byKey(scene));
+          final editWithoutCredit = tester.getRect(find.byKey(edit));
+          // The existing top controls may need a band inside the SafeArea.
+          expect(
+            roomWithoutCredit.width,
+            greaterThanOrEqualTo(size.width - 16),
+          );
+          expect(
+            editWithoutCredit.bottomRight,
+            roomWithoutCredit.bottomRight - const Offset(3, 4),
+          );
+          await pump(active: true, attribution: false);
+          expect(tester.getRect(find.byKey(scene)), roomWithoutCredit);
+          expect(
+            tester.getRect(find.byKey(edit)).bottomRight,
+            editWithoutCredit.bottomRight,
+          );
+        }
         expect(tester.takeException(), isNull);
       });
     }
