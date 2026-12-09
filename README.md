@@ -78,6 +78,20 @@ python3 -m http.server 8765 --bind 127.0.0.1 --directory build/web
 
 ネットワークでは`github.com`、`pub.dev`、`storage.googleapis.com`と、取得時に必要になる正規のリダイレクト先を許可します。TLSやパッケージ検証は無効化しません。`--no-web-resources-cdn`はCanvasKit等を同梱して描画エンジンの外部CDN依存を避けるための指定です。通常ビルドの確認には`flutter build web --no-pub`も実行できます。
 
+## CodexのFlutter/Dart開発支援
+
+リポジトリの[Codex設定](.codex/config.toml)で、Flutter公式の `dart-flutter` プラグイン 1.0.8 をコミット固定で有効にしています。信頼済みのリポジトリ直下をCodexチャットの作業フォルダに指定します。初回は同じ場所で公式マーケットプレイスのローカルキャッシュを取得します。[Flutter公式の導入ガイド](https://docs.flutter.dev/ai/get-started)
+
+```bash
+codex plugin marketplace upgrade dart-flutter
+codex plugin list --marketplace dart-flutter
+codex mcp get dart-mcp-server
+```
+
+新しいCodexチャットで、作業に関連する公式Skillsを利用できます。手順や検証範囲は[既存の開発ルール](AGENTS.md#validation)を優先します。Dart MCPで作業ルートが未登録の場合は、`roots` の `add` にこのリポジトリの `file://` URIを渡します。`analyze_files` は `applyFixes: false` で使い、対象を絞った本体のテストには `run_tests` を使えます。MCPのテストは依存解決を伴うため、`--no-pub` が必要な検証や、別SDKを使う音声検証には既存のCLI手順を使います。
+
+Macでは `.fvm/flutter_sdk` があれば優先します。Windowsでは上記のSDKの `bin` と Git for Windows の `bash` がCodexのPATHから利用できるようにします。Codex Cloudでは上記のsetupで用意した本体用SDKを使います。MCPはローカルのDart SDKを標準入出力で起動し、通常のFlutter CLIと同様にSDKキャッシュへの書き込みが必要です。初回のマーケットプレイス取得にはGitHubへのアクセスが必要です。
+
 ## 新規環境・再実行の検証
 
 1. 同じGitコミットを持つ新しいクラウド環境を用意し、`.fvm/cloud/`と外部の環境初期化ファイルがないことを確認する。作業中のキャッシュを削除して代用しない。

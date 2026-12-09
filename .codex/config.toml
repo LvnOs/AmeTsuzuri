@@ -1,0 +1,13 @@
+[marketplaces.dart-flutter]
+source_type = "git"
+source = "https://github.com/flutter/agent-plugins.git"
+ref = "ff6d472ee66dbed566c4500edee460c94fde0a02"
+
+[plugins."dart-flutter@dart-flutter"]
+enabled = true
+
+# Use the SDK selected by this repository for the plugin's server name.
+[mcp_servers.dart-mcp-server]
+command = "bash"
+args = ["tool/codex/dart-mcp.sh", "--enable", "run_tests"]
+enabled_tools = ["roots", "analyze_files", "run_tests"]
