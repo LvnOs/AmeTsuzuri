@@ -1,6 +1,6 @@
 # Web版の公開・切り戻し記録
 
-Firebase Hostingの公開記録をバージョン別に掲載する。記載の検証結果は各リリース当時の記録。公開、配信照合、復旧の手順は[公開手順](../../.agents/skills/release-deploy/SKILL.md)を参照。
+Firebase Hostingの公開記録をバージョン別に掲載する。記載の検証結果は各リリース当時の記録。公開と配信照合の手順は[公開手順](../../.agents/skills/release-deploy/SKILL.md)を参照。
 
 ## v1.1.1の公開結果
 
