@@ -86,5 +86,8 @@ Firebase Hostingの公開記録をバージョン別に掲載する。記載の�
 ## 関連する検証資料
 
 - 背景の切替・遅延・再試行とSafariの検証は[PR #28](https://github.com/LvnOs/AmeTsuzuri/pull/28)・[PR #29](https://github.com/LvnOs/AmeTsuzuri/pull/29)、Roomの操作・Semantics・画面サイズ変更は[PR #30](https://github.com/LvnOs/AmeTsuzuri/pull/30)・[PR #35](https://github.com/LvnOs/AmeTsuzuri/pull/35)を参照。
+- 背景切替の独立Chromium 156検証では、夏画像を約1.5秒遅延したときの黒い観測フレームが修正前23/30、修正後0/31。HTTP 503や壊れたPNGのあとも旧背景を保持し、同じ季節の再選択で復旧した。旧環境での初回表示計測の中央値は1.30秒、修正後は1.25秒（ローカル配信、外部フォント除外、各3回）。Safariでは季節切替を人間が確認し、Safari固有の通信障害は未検証。
+- Room操作UI統一では、Chromium 156で5画面×文字倍率2条件の家具操作を確認した。約1.6秒の画像取得遅延時の黒い観測フレームは0/35。背景取得待ちに390×844と320×360を往復すると旧背景が失われる回帰を修正し、旧背景を保持して応答後に切り替わることを自動テストとChromiumで確認した。
 - v1.0.0のCloud統合確認は `3f6970759ab7fc20c846f98e0c8bab70172bb9f3`。公開承認時の報告では直接関連331件・全798件、ルート静的解析、Webビルド、差分検査、Chromium統合確認に合格。画像応答を約1.7秒遅延した条件で黒い観測フレームは0/16。Cloud側の未コミット差分はMac側で未確認。
 - [公開記録PR v0.9.0](https://github.com/LvnOs/AmeTsuzuri/pull/27)・[v1.0.0](https://github.com/LvnOs/AmeTsuzuri/pull/32)・[v1.1.0](https://github.com/LvnOs/AmeTsuzuri/pull/34)・[v1.1.1](https://github.com/LvnOs/AmeTsuzuri/pull/36)。
+- 個別の検証条件や旧版の記録は[Notion切り替え前のスナップショット](https://github.com/LvnOs/AmeTsuzuri/blob/0e5732a8910ff974cf0a1f8ffb66afb29301449b/%E9%96%8B%E7%99%BA%E7%8A%B6%E6%B3%81.md)を参照。
