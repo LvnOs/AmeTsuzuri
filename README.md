@@ -80,7 +80,7 @@ python3 -m http.server 8765 --bind 127.0.0.1 --directory build/web
 
 ## CodexのFlutter/Dart開発支援
 
-リポジトリの[Codex設定](.codex/config.toml)で、Flutter公式の `dart-flutter` プラグイン 1.0.8 をコミット固定で有効にしています。信頼済みのリポジトリをCodexで開き、初回はリポジトリ直下で公式マーケットプレイスのローカルキャッシュを取得します。[Flutter公式の導入ガイド](https://docs.flutter.dev/ai/get-started)
+リポジトリの[Codex設定](.codex/config.toml)で、Flutter公式の `dart-flutter` プラグイン 1.0.8 をコミット固定で有効にしています。信頼済みのリポジトリ直下をCodexチャットの作業フォルダに指定します。初回は同じ場所で公式マーケットプレイスのローカルキャッシュを取得します。[Flutter公式の導入ガイド](https://docs.flutter.dev/ai/get-started)
 
 ```bash
 codex plugin marketplace upgrade dart-flutter
@@ -88,9 +88,9 @@ codex plugin list --marketplace dart-flutter
 codex mcp get dart-mcp-server
 ```
 
-新しいCodexチャットで、作業に関連する公式Skillsを利用できます。Dart MCPで作業ルートが未登録の場合は、`roots` の `add` にこのリポジトリの `file://` URIを渡します。`analyze_files` は `applyFixes: false` で使い、対象を絞ったテストには `run_tests` を使えます。MCPのテストは通常の依存解決を伴います。全件テストやリリース検証では[既存の検証ルール](AGENTS.md#validation)に従います。
+新しいCodexチャットで、作業に関連する公式Skillsを利用できます。手順や検証範囲は[既存の開発ルール](AGENTS.md#validation)を優先します。Dart MCPで作業ルートが未登録の場合は、`roots` の `add` にこのリポジトリの `file://` URIを渡します。`analyze_files` は `applyFixes: false` で使い、対象を絞った本体のテストには `run_tests` を使えます。MCPのテストは依存解決を伴うため、`--no-pub` が必要な検証や、別SDKを使う音声検証には既存のCLI手順を使います。
 
-Macでは `.fvm/flutter_sdk` があれば優先します。Windowsでは上記のSDKの `bin` と Git for Windows の `bash` がCodexのPATHから利用できるようにします。Codex Cloudでは上記のsetupで用意した本体用SDKを使います。初回のマーケットプレイス取得にはGitHubへのアクセスが必要です。MCPはローカルのDart SDKを標準入出力で起動します。
+Macでは `.fvm/flutter_sdk` があれば優先します。Windowsでは上記のSDKの `bin` と Git for Windows の `bash` がCodexのPATHから利用できるようにします。Codex Cloudでは上記のsetupで用意した本体用SDKを使います。MCPはローカルのDart SDKを標準入出力で起動し、通常のFlutter CLIと同様にSDKキャッシュへの書き込みが必要です。初回のマーケットプレイス取得にはGitHubへのアクセスが必要です。
 
 ## 新規環境・再実行の検証
 
