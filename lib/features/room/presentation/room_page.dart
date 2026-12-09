@@ -24,9 +24,11 @@ import 'package:ame_tsuzuri/features/room/presentation/widgets/room_control_styl
 import 'package:ame_tsuzuri/features/room/presentation/widgets/room_furniture_layers.dart';
 import 'package:ame_tsuzuri/features/room/presentation/widgets/room_furniture_picker_sheet.dart';
 import 'package:ame_tsuzuri/features/room/presentation/widgets/room_outdoor_background.dart';
+import 'package:ame_tsuzuri/features/room/presentation/widgets/room_rain_animation.dart';
 import 'package:ame_tsuzuri/features/room/presentation/widgets/room_rearrange_overlay.dart';
 import 'package:ame_tsuzuri/features/room/presentation/widgets/soft_sunlight.dart';
 import 'package:ame_tsuzuri/features/room/presentation/widgets/spring_petal_drift_effect.dart';
+import 'package:ame_tsuzuri/features/room/presentation/widgets/window_glass_rain.dart';
 import 'package:ame_tsuzuri/features/room/presentation/widgets/winter_frost_effect.dart';
 import 'package:ame_tsuzuri/features/room/presentation/widgets/winter_ice_grain_effect.dart';
 import 'package:ame_tsuzuri/shared/model/season_type.dart';
@@ -320,6 +322,7 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
   SeasonType? _letterSeasonOverride;
   WeatherType? _weatherOverride;
   RainIntensity? _rainIntensityOverride;
+  late final RoomRainAnimation _rainAnimation;
   late final AnimationController _arrivalController;
   late final AnimationController _tutorialGlowController;
   late final AnimationController _tutorialMoveController;
@@ -339,6 +342,7 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
     _letterRepository = widget.letterRepository ?? LetterRepository();
     _furnituresFuture = (widget.furnitureRepository ?? FurnitureRepository())
         .getAll();
+    _rainAnimation = RoomRainAnimation(this);
     _arrivalController = AnimationController(
       vsync: this,
       duration: RoomPage._arrivalAnimationDuration,
@@ -355,6 +359,7 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _rainAnimation.dispose();
     _arrivalController
       ..removeStatusListener(_onArrivalAnimationStatusChanged)
       ..dispose();
@@ -486,6 +491,17 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
         !_isPrototypeOperationRunning &&
         _tutorialMove == _TutorialMove.none;
 
+    final reducedRainMotion = MediaQuery.disableAnimationsOf(context);
+    final routeIsCurrent = ModalRoute.isCurrentOf(context) ?? true;
+    _rainAnimation.configure(
+      raining: effectiveWeather == WeatherType.rain,
+      visible:
+          routeIsCurrent &&
+          TickerMode.valuesOf(context).enabled &&
+          !reducedRainMotion,
+      tutorialCompleted: readLetterProvider.tutorialCompleted,
+      intensityOverride: isPrototypeMode ? _rainIntensityOverride : null,
+    );
     final room = _RoomBackgroundLayers(
       key: _roomLayersKey,
       season:
@@ -498,8 +514,8 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
           realWeather?.source == RealWeatherSource.openMeteo,
       previousWeather: previousWeather,
       weatherDate: hasWeatherForToday ? today : null,
-      isTutorialCompleted: readLetterProvider.tutorialCompleted,
-      rainIntensityOverride: isPrototypeMode ? _rainIntensityOverride : null,
+      rainAnimation: _rainAnimation,
+      reducedRainMotion: reducedRainMotion,
       hasDeliveredLetter: showLetter,
       isArrivalAnimating: _isArrivalAnimating,
       arrivalAnimation: _arrivalController,
@@ -1466,8 +1482,8 @@ class _RoomBackgroundLayers extends StatelessWidget {
     required this.showWeatherCredit,
     required this.previousWeather,
     required this.weatherDate,
-    required this.isTutorialCompleted,
-    required this.rainIntensityOverride,
+    required this.rainAnimation,
+    required this.reducedRainMotion,
     required this.hasDeliveredLetter,
     required this.isArrivalAnimating,
     required this.arrivalAnimation,
@@ -1517,8 +1533,8 @@ class _RoomBackgroundLayers extends StatelessWidget {
   final bool showWeatherCredit;
   final WeatherType? previousWeather;
   final DateTime? weatherDate;
-  final bool isTutorialCompleted;
-  final RainIntensity? rainIntensityOverride;
+  final RoomRainAnimation rainAnimation;
+  final bool reducedRainMotion;
   final bool hasDeliveredLetter;
   final bool isArrivalAnimating;
   final Animation<double> arrivalAnimation;
@@ -1576,6 +1592,9 @@ class _RoomBackgroundLayers extends StatelessWidget {
   ) {
     return LayoutBuilder(
       builder: (context, constraints) {
+        final rainWindow = effectiveWeather == WeatherType.rain
+            ? roomRainWindowRect(constraints.biggest)
+            : null;
         return ClipRect(
           child: Stack(
             fit: StackFit.expand,
@@ -1585,10 +1604,12 @@ class _RoomBackgroundLayers extends StatelessWidget {
                 alignment: RoomPage._outdoorAlignment,
                 child: outdoorBackground,
               ),
-              if (effectiveWeather == WeatherType.rain)
+              if (rainWindow != null)
                 RainOverlay(
-                  isTutorialCompleted: isTutorialCompleted,
-                  intensityOverride: rainIntensityOverride,
+                  key: const ValueKey('rain-overlay'),
+                  window: rainWindow,
+                  animation: rainAnimation,
+                  reducedMotion: reducedRainMotion,
                 ),
               if (effectiveWeather == WeatherType.sunny &&
                   previousWeather == WeatherType.rain &&
@@ -1620,6 +1641,13 @@ class _RoomBackgroundLayers extends StatelessWidget {
                 _PostArrivalGlow(
                   animation: arrivalAnimation,
                   roomWidth: constraints.maxWidth,
+                ),
+              if (rainWindow != null)
+                WindowGlassRain(
+                  key: const ValueKey('window-glass-rain'),
+                  window: rainWindow,
+                  animation: rainAnimation,
+                  reducedMotion: reducedRainMotion,
                 ),
               Image.asset(
                 'assets/images/room/room_base.png',

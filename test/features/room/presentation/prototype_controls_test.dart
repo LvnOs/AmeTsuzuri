@@ -18,6 +18,7 @@ import 'package:ame_tsuzuri/features/room/presentation/widgets/last_raindrop.dar
 import 'package:ame_tsuzuri/features/room/presentation/widgets/rain_overlay.dart';
 import 'package:ame_tsuzuri/features/room/presentation/widgets/soft_sunlight.dart';
 import 'package:ame_tsuzuri/features/room/presentation/widgets/spring_petal_drift_effect.dart';
+import 'package:ame_tsuzuri/features/room/presentation/widgets/window_glass_rain.dart';
 import 'package:ame_tsuzuri/features/room/presentation/widgets/winter_frost_effect.dart';
 import 'package:ame_tsuzuri/shared/model/season_type.dart';
 import 'package:ame_tsuzuri/shared/model/weather_type.dart';
@@ -302,6 +303,108 @@ void main() {
         findsOneWidget,
       );
     }
+  });
+
+  testWidgets('四季と画面回転で雨の位置、レイヤー順、共有時計を保つ', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    cacheOutdoorFrames();
+    await _pumpPrototypeRoom(tester);
+
+    final rain = find.byType(RainOverlay);
+    final glass = find.byType(WindowGlassRain);
+    final clock = tester.widget<RainOverlay>(rain).animation;
+    final controls = tester.widget<PrototypeControls>(
+      find.byType(PrototypeControls),
+    );
+    for (final season in [
+      SeasonType.spring,
+      SeasonType.summer,
+      SeasonType.autumn,
+      SeasonType.winter,
+    ]) {
+      controls.onOutdoorSeasonChanged(season);
+      await tester.pump();
+      expectOutdoorFrame(tester, season);
+      expect(tester.widget<RainOverlay>(rain).animation, same(clock));
+      expect(tester.widget<WindowGlassRain>(glass).animation, same(clock));
+      expect(tester.getRect(rain), tester.getRect(glass));
+    }
+
+    await tester.pump(const Duration(milliseconds: 750));
+    final phase = clock.elapsedSeconds;
+    final portrait = tester.getSize(rain);
+    tester.view.physicalSize = const Size(844, 390);
+    await tester.pump();
+    expect(tester.getSize(rain), isNot(portrait));
+    expect(tester.getRect(rain), tester.getRect(glass));
+    expect(clock.elapsedSeconds, phase);
+
+    final stack = tester.widget<Stack>(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Stack &&
+            widget.children.any((child) => child is RainOverlay),
+      ),
+    );
+    bool isAsset(Widget? widget, String name) =>
+        widget is Image &&
+        (widget.image as AssetImage).assetName.endsWith('/$name');
+    final rainIndex = stack.children.indexWhere(
+      (child) => child is RainOverlay,
+    );
+    final postIndex = stack.children.indexWhere((child) {
+      if (child is! Align) return false;
+      final box = child.child;
+      return box is SizedBox && isAsset(box.child, 'post.png');
+    });
+    final glassIndex = stack.children.indexWhere(
+      (child) => child is WindowGlassRain,
+    );
+    final baseIndex = stack.children.indexWhere(
+      (child) => isAsset(child, 'room_base.png'),
+    );
+    expect(postIndex, greaterThan(rainIndex));
+    expect(glassIndex, greaterThan(postIndex));
+    expect(baseIndex, greaterThan(glassIndex));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Roomが覆われる場合と動きを軽減する設定で雨の時計が止まる', (tester) async {
+    await _pumpPrototypeRoom(tester);
+    final rain = find.byType(RainOverlay);
+    final clock = tester.widget<RainOverlay>(rain).animation;
+    final navigator = Navigator.of(tester.element(rain));
+    navigator.push(MaterialPageRoute<void>(builder: (_) => const Scaffold()));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    final covered = clock.elapsedSeconds;
+    await tester.pump(const Duration(seconds: 2));
+    expect(clock.elapsedSeconds, covered);
+    navigator.pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(clock.elapsedSeconds, greaterThan(covered));
+
+    tester.binding.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(
+      tester.binding.platformDispatcher.clearAccessibilityFeaturesTestValue,
+    );
+    await tester.pump();
+    expect(tester.widget<RainOverlay>(rain).reducedMotion, isTrue);
+    expect(
+      tester
+          .widget<WindowGlassRain>(find.byType(WindowGlassRain))
+          .reducedMotion,
+      isTrue,
+    );
+    final frozen = clock.elapsedSeconds;
+    await tester.pump(const Duration(seconds: 3));
+    expect(clock.elapsedSeconds, frozen);
   });
 
   testWidgets('天気overrideでauto・rain・sunnyを切り替えて保存状態を変更しない', (tester) async {
