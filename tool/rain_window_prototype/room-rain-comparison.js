@@ -45,6 +45,12 @@ const prototypeRain = {
 const farStyle = { length: 7.5, width: 0.85, slope: 0.16, color: "#b4cbcc" };
 const nearStyle = { length: 14, width: 1.2, slope: 0.23, color: "#bfd4d2" };
 const glassFade = 0.95;
+const afterRainPresets = {
+  short: { streaks: 2, drops: 15 },
+  normal: { streaks: 3, drops: 20 },
+  long: { streaks: 5, drops: 60 },
+};
+const rainReturnTime = 1.4;
 
 function seededRandom(initialSeed) {
   let value = initialSeed;
@@ -85,6 +91,9 @@ const room = document.querySelector("#room");
 const roomBase = document.querySelector("#room-base");
 const controls = document.querySelector("#controls");
 const layerControls = document.querySelector("#prototype-layers");
+const afterRainControls = document.querySelector("#after-rain-controls");
+const rainStatus = document.querySelector("#rain-status");
+const rainButton = document.querySelector("#toggle-rain");
 const pauseButton = document.querySelector("#pause");
 const restartButton = document.querySelector("#restart");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -103,6 +112,9 @@ let elapsed = startingTime;
 let frameId = null;
 let lastFrame = null;
 let pixelRatioQuery;
+let rainState = "raining";
+let afterRain = null;
+let rainReturnStarted = null;
 
 function line(context, x1, y1, x2, y2) {
   context.beginPath();
@@ -130,79 +142,218 @@ function paintCurrentRain() {
   }
 }
 
-function paintStreaks(tracks, preset, style) {
+function streakGeometry(style) {
   const scale = view.width / referenceWindowWidth;
   const margin = style.length * 1.4 * scale;
-  const travel = view.height + 2 * margin;
-  const horizontalWrap = view.width + 2 * margin;
+  return { scale, margin, travel: view.height + 2 * margin, horizontalWrap: view.width + 2 * margin };
+}
+
+function streakPosition(track, speed, style, { scale, margin, travel, horizontalWrap }) {
+  const velocity = speed * track.speed * scale;
+  const distance = track.phase * travel + elapsed * speed * track.speed * scale;
+  const y = distance % travel - margin;
+  const horizontalPosition = track.x * horizontalWrap - distance * style.slope;
+  const x = ((horizontalPosition % horizontalWrap) + horizontalWrap) % horizontalWrap - margin;
+  return { x, y, velocity, length: style.length * track.length * scale };
+}
+
+function paintStreaks(tracks, preset, style, endingTracks, mix) {
+  const geometry = streakGeometry(style);
   streaks.strokeStyle = style.color;
-  streaks.lineWidth = style.width * scale;
+  streaks.lineWidth = style.width * geometry.scale;
   streaks.lineCap = "round";
 
   for (let index = 0; index < preset.count; index++) {
     const track = tracks[index];
-    const distance = track.phase * travel + elapsed * preset.speed * track.speed * scale;
-    const y = distance % travel - margin;
-    const horizontalPosition = track.x * horizontalWrap - distance * style.slope;
-    const x = ((horizontalPosition % horizontalWrap) + horizontalWrap) % horizontalWrap - margin;
-    const length = style.length * track.length * scale;
-    streaks.globalAlpha = preset.opacity * track.opacity;
+    const weight = streakWeight(endingTracks?.[index], mix);
+    if (weight === 0) continue;
+    const { x, y, length } = streakPosition(track, preset.speed, style, geometry);
+    streaks.globalAlpha = preset.opacity * track.opacity * weight;
     line(streaks, x, y, x - length * style.slope, y + length);
   }
 }
 
-function paintGlass(preset) {
+function glassDrop(track, preset) {
+  const period = preset.cycle * track.cycle;
+  const time = elapsed + track.phase * period;
+  const age = time % period;
+  const dwell = preset.dwell * track.dwell;
+  const fall = preset.fall * track.fall;
+  if (age >= dwell + fall + glassFade) return null;
+
+  const fade = Math.max(0, (age - dwell - fall) / glassFade);
+  return {
+    track,
+    position: track.positions[Math.floor(time / period) % track.positions.length],
+    fallProgress: Math.max(0, Math.min(1, (age - dwell) / fall)),
+    opacity: preset.opacity * Math.min(1, age / 0.32) * (1 - fade),
+    beadWeight: Math.max(0, 1 - fade * 2),
+  };
+}
+
+function paintDrop({ track, position, fallProgress, opacity, beadWeight }, scale) {
+  const distance = track.travel * scale * fallProgress ** 2;
+  const radius = track.radius * scale;
+  const startX = view.width * position.x;
+  const x = startX + track.drift * scale * fallProgress ** 2;
+  const y = view.height * position.y + distance;
+
+  if (distance > radius) {
+    const trailLength = Math.min(distance, scale * 11);
+    const trailStartX = x - (x - startX) * trailLength / distance;
+    glass.strokeStyle = "#abc8c2";
+    glass.lineWidth = 0.9 * scale;
+    glass.globalAlpha = opacity * 0.34 * Math.min(1, distance / (8 * scale));
+    line(glass, trailStartX, y - trailLength, x, y);
+  }
+
+  const beadOpacity = opacity * beadWeight;
+  if (beadOpacity === 0) return;
+
+  const stretch = 1.10 + 0.62 * fallProgress;
+  glass.globalAlpha = beadOpacity * 0.83;
+  glass.fillStyle = "#315555";
+  glass.beginPath();
+  glass.ellipse(x, y, radius, radius * stretch, -0.12, 0, Math.PI * 2);
+  glass.fill();
+
+  // A small, muted reflection gives the drop shape without outlining it.
+  glass.globalAlpha = beadOpacity * 0.76;
+  glass.strokeStyle = "#c6d8cb";
+  glass.lineWidth = radius * 0.48;
+  glass.beginPath();
+  glass.moveTo(x - radius * 0.50, y - radius * 0.30);
+  glass.quadraticCurveTo(x - radius * 0.54, y - radius * 0.87, x, y - radius * 0.91);
+  glass.stroke();
+}
+
+function paintGlass(preset, mix) {
   const scale = view.width / referenceWindowWidth;
   glass.lineCap = "round";
-
-  for (let index = 0; index < preset.count; index++) {
-    const track = glassTracks[index];
-    const period = preset.cycle * track.cycle;
-    const time = elapsed + track.phase * period;
-    const age = time % period;
-    const dwell = preset.dwell * track.dwell;
-    const fall = preset.fall * track.fall;
-    if (age >= dwell + fall + glassFade) continue;
-
-    const position = track.positions[Math.floor(time / period) % track.positions.length];
-    const fallProgress = Math.max(0, Math.min(1, (age - dwell) / fall));
-    const fade = Math.max(0, (age - dwell - fall) / glassFade);
-    const opacity = preset.opacity * Math.min(1, age / 0.32) * (1 - fade);
-    const distance = track.travel * scale * fallProgress ** 2;
-    const radius = track.radius * scale;
-    const startX = view.width * position.x;
-    const x = startX + track.drift * scale * fallProgress ** 2;
-    const y = view.height * position.y + distance;
-
-    if (distance > radius) {
-      const trailLength = Math.min(distance, scale * 11);
-      const trailStartX = x - (x - startX) * trailLength / distance;
-      glass.strokeStyle = "#abc8c2";
-      glass.lineWidth = 0.9 * scale;
-      glass.globalAlpha = opacity * 0.34 * Math.min(1, distance / (8 * scale));
-      line(glass, trailStartX, y - trailLength, x, y);
+  if (mix > 0) {
+    for (let index = 0; index < preset.count; index++) {
+      const drop = glassDrop(glassTracks[index], preset);
+      if (drop) paintDrop({ ...drop, opacity: drop.opacity * mix }, scale);
     }
-
-    const beadOpacity = opacity * Math.max(0, 1 - fade * 2);
-    if (beadOpacity === 0) continue;
-
-    const stretch = 1.10 + 0.62 * fallProgress;
-    glass.globalAlpha = beadOpacity * 0.83;
-    glass.fillStyle = "#315555";
-    glass.beginPath();
-    glass.ellipse(x, y, radius, radius * stretch, -0.12, 0, Math.PI * 2);
-    glass.fill();
-
-    // A small, muted reflection gives the drop shape without outlining it.
-    glass.globalAlpha = beadOpacity * 0.76;
-    glass.strokeStyle = "#c6d8cb";
-    glass.lineWidth = radius * 0.48;
-    glass.beginPath();
-    glass.moveTo(x - radius * 0.50, y - radius * 0.30);
-    glass.quadraticCurveTo(x - radius * 0.54, y - radius * 0.87, x, y - radius * 0.91);
-    glass.stroke();
+  }
+  if (mix < 1) {
+    for (const drop of afterRain?.drops ?? []) {
+      const age = elapsed - drop.stoppedAt;
+      if (age >= drop.lifetime) continue;
+      const flow = Math.max(0, Math.min(1, (age - drop.hold) / drop.flowTime));
+      const fade = 1 - Math.max(0, (age / drop.lifetime - 0.35) / 0.65);
+      paintDrop({
+        ...drop,
+        fallProgress: drop.fallProgress + (drop.endProgress - drop.fallProgress) * flow,
+        opacity: drop.opacity * fade * (1 - mix),
+      }, scale);
+    }
   }
 }
+
+function rainMix() {
+  if (rainState !== "raining") return 0;
+  if (rainReturnStarted === null) return 1;
+  return Math.min(1, (elapsed - rainReturnStarted) / rainReturnTime);
+}
+
+function streakWeight(endingTrack, mix) {
+  if (mix === 1) return 1;
+  if (!endingTrack || elapsed >= endingTrack.end) return mix;
+  const remaining = Math.min(1, (endingTrack.end - elapsed) / endingTrack.fade);
+  return endingTrack.weight * remaining * (1 - mix) + mix;
+}
+
+function captureStreaks(tracks, preset, style, previous, mix, duration) {
+  const geometry = streakGeometry(style);
+  const padding = style.width * geometry.scale / 2;
+  return tracks.slice(0, preset.count).map((track, index) => {
+    const { x, y, velocity, length } = streakPosition(track, preset.speed, style, geometry);
+    // Let visible streaks continue on their original path without wrapping.
+    if (y + length <= -padding || y >= view.height + padding ||
+        x <= -padding || x - length * style.slope >= view.width + padding) return null;
+    const remaining = Math.min(duration,
+      (view.height + padding - y) / velocity,
+      (x + padding) / (velocity * style.slope));
+    const weight = streakWeight(previous?.[index], mix);
+    return weight > 0 ? { weight, end: elapsed + remaining, fade: remaining * 0.55 } : null;
+  });
+}
+
+function captureDrops(preset, mix, duration) {
+  // A quick second stop preserves any still visible drops from the first stop.
+  const drops = (afterRain?.drops ?? [])
+    .filter((drop) => elapsed < drop.stoppedAt + drop.lifetime && mix < 1)
+    .map((drop) => ({ ...drop, opacity: drop.opacity * (1 - mix) }));
+  const random = seededRandom(seed + 3);
+  for (let index = 0; index < preset.count && mix > 0; index++) {
+    const lifetime = duration * (0.52 + 0.48 * random());
+    const shouldFlow = random() < 0.48;
+    const hold = lifetime * (0.12 + 0.28 * random());
+    const drop = glassDrop(glassTracks[index], preset);
+    if (!drop?.opacity) continue;
+    const isFalling = drop.fallProgress > 0 && drop.fallProgress < 1;
+    drops.push({
+      ...drop,
+      opacity: drop.opacity * mix,
+      stoppedAt: elapsed,
+      lifetime,
+      hold: isFalling ? 0 : hold,
+      flowTime: lifetime * 0.35,
+      endProgress: isFalling || shouldFlow ? 1 : drop.fallProgress,
+    });
+  }
+  return drops;
+}
+
+function updateRainStatus() {
+  rainStatus.textContent = {
+    raining: "降雨中",
+    clearing: "雨上がり演出中",
+    dry: "演出終了・雨なし",
+  }[rainState];
+  rainButton.textContent = rainState === "raining" ? "雨を止める" : "雨を再開する";
+  rainButton.disabled = !drawRain && !drawGlass;
+}
+
+function finishAfterRain() {
+  if (rainState !== "clearing") return;
+  const streaksRemain = (tracks) => tracks.some((track) => track && elapsed < track.end);
+  if ((drawFar && streaksRemain(afterRain.far)) || (drawNear && streaksRemain(afterRain.near)) ||
+      (drawGlass && afterRain.drops.some((drop) => elapsed < drop.stoppedAt + drop.lifetime))) return;
+  rainState = "dry";
+  afterRain = null;
+  updateRainStatus();
+}
+
+function resetComparison() {
+  elapsed = startingTime;
+  lastFrame = null;
+  rainState = "raining";
+  afterRain = null;
+  rainReturnStarted = null;
+}
+
+rainButton.addEventListener("click", () => {
+  if (!view || mode !== "prototype") return;
+  if (rainState === "raining") {
+    const preset = prototypeRain[intensity];
+    const duration = afterRainPresets[controls.elements.afterRain.value];
+    const mix = rainMix();
+    afterRain = {
+      far: drawFar ? captureStreaks(farTracks, preset.far, farStyle, afterRain?.far, mix, duration.streaks) : [],
+      near: drawNear ? captureStreaks(nearTracks, preset.near, nearStyle, afterRain?.near, mix, duration.streaks) : [],
+      drops: drawGlass ? captureDrops(preset.glass, mix, duration.drops) : [],
+    };
+    rainState = "clearing";
+    finishAfterRain();
+  } else {
+    rainState = "raining";
+    rainReturnStarted = elapsed;
+  }
+  updateRainStatus();
+  refreshScene();
+});
 
 function paint(clearInactive) {
   if (!view || document.hidden) return;
@@ -215,13 +366,14 @@ function paint(clearInactive) {
   }
 
   const preset = prototypeRain[intensity];
-  if (drawFar) paintStreaks(farTracks, preset.far, farStyle);
-  if (drawNear) paintStreaks(nearTracks, preset.near, nearStyle);
-  if (drawGlass) paintGlass(preset.glass);
+  const mix = rainMix();
+  if (drawFar) paintStreaks(farTracks, preset.far, farStyle, afterRain?.far, mix);
+  if (drawNear) paintStreaks(nearTracks, preset.near, nearStyle, afterRain?.near, mix);
+  if (drawGlass) paintGlass(preset.glass, mix);
 }
 
 function canAnimate() {
-  return view && !document.hidden && !paused && (drawRain || drawGlass);
+  return view && !document.hidden && !paused && rainState !== "dry" && (drawRain || drawGlass);
 }
 
 function updateLoop() {
@@ -239,6 +391,11 @@ function tick(now) {
   if (!canAnimate()) return;
   if (lastFrame !== null) elapsed += Math.min(0.1, (now - lastFrame) / 1000);
   lastFrame = now;
+  finishAfterRain();
+  if (rainReturnStarted !== null && rainMix() === 1) {
+    rainReturnStarted = null;
+    afterRain = null;
+  }
   // A browser can update DPR before delivering its media-query change event.
   if (view.dpr !== window.devicePixelRatio) {
     resizeRoom();
@@ -259,12 +416,16 @@ function refreshScene() {
 
 function updateControls() {
   layerControls.disabled = mode !== "prototype";
+  afterRainControls.hidden = mode !== "prototype";
+  afterRainControls.disabled = mode !== "prototype";
   drawFar = mode === "prototype" && controls.elements.far.checked;
   drawNear = mode === "prototype" && controls.elements.near.checked;
   drawGlass = mode === "prototype" && controls.elements.drops.checked;
   drawRain = mode === "current" || drawFar || drawNear;
   pauseButton.textContent = paused ? "再開" : "一時停止";
   pauseButton.disabled = restartButton.disabled = !drawRain && !drawGlass;
+  finishAfterRain();
+  updateRainStatus();
   refreshScene();
 }
 
@@ -272,8 +433,7 @@ controls.addEventListener("change", () => {
   const nextMode = controls.elements.mode.value;
   const nextIntensity = controls.elements.intensity.value;
   if (nextMode !== mode || nextIntensity !== intensity) {
-    elapsed = startingTime;
-    lastFrame = null;
+    resetComparison();
   }
   mode = nextMode;
   intensity = nextIntensity;
@@ -286,9 +446,8 @@ pauseButton.addEventListener("click", () => {
 });
 
 restartButton.addEventListener("click", () => {
-  elapsed = startingTime;
-  lastFrame = null;
-  refreshScene();
+  resetComparison();
+  updateControls();
 });
 
 reducedMotion.addEventListener("change", (event) => {

@@ -147,6 +147,8 @@
     button:disabled { opacity: 0.55; cursor: default; }
     [hidden] { display: none; }
     #load-error { margin: 0; color: #ffd8b0; }
+    .rain-status { margin: 8px 0; color: #d5cdbb; }
+    #toggle-rain { width: 100%; }
 
     @media (min-width: 700px) {
       .comparison { grid-template-columns: 390px minmax(0, 1fr); gap: 24px; }
@@ -197,6 +199,16 @@
           <label class="layer"><input type="checkbox" name="far" checked>遠景の雨脚</label>
           <label class="layer"><input type="checkbox" name="near" checked>近景の雨脚</label>
           <label class="layer"><input type="checkbox" name="drops" checked>窓ガラスの雨粒</label>
+        </fieldset>
+        <fieldset id="after-rain-controls">
+          <legend>雨上がり時間</legend>
+          <div class="choices">
+            <label class="choice"><input type="radio" name="afterRain" value="short">短め</label>
+            <label class="choice"><input type="radio" name="afterRain" value="normal" checked>標準</label>
+            <label class="choice"><input type="radio" name="afterRain" value="long">長め</label>
+          </div>
+          <p class="rain-status" id="rain-status" role="status"></p>
+          <button id="toggle-rain" type="button">雨を止める</button>
         </fieldset>
         <div class="playback">
           <button id="pause" type="button">一時停止</button>
