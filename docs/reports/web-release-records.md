@@ -1,0 +1,90 @@
+# Web版の公開・切り戻し記録
+
+Firebase Hostingの公開記録をバージョン別に掲載する。記載の検証結果は各リリース当時の記録。公開、配信照合、復旧の手順は[公開手順](../../.agents/skills/release-deploy/SKILL.md)を参照。
+
+## v1.1.1の公開結果
+
+- 2026-12-08 13:34:55 JSTにv1.1.1（`1.1.1+1`）をFirebase Hosting（プロジェクト・サイトともに `ametsuzuri-prototype`）へ公開した。Hostingバージョンは `db5ba63258b604d4`、`live` のリリース識別子は `1796704495391000`。[公開Web版](https://ametsuzuri-prototype.web.app/)
+- 公開元はPR #35のマージコミット `9e4c364bc551539ad34046d5dc82c1e8133ffb88`。承認済みHEAD `137a9ca407d426417fe93c136a5afc18904e7918` とファイル内容が一致した。注釈付きタグ `v1.1.1` は公開後確認のあとに作成・pushし、リモートでも公開元を指すことを確認した。公開結果を反映した `master` は文書変更分だけ公開元から進む。[PR #35](https://github.com/LvnOs/AmeTsuzuri/pull/35)
+- 公開元でFlutter 3.47.0の関連502件・全798件、ルートの `fvm flutter analyze`、`git diff --check`、v1.1.0公開版との差分検査、`fvm flutter build web --no-pub` が成功した。保存方式・保存キー・PWA設定に差分はない。
+- 本番の `version.json` はバージョン `1.1.1`、ビルド番号 `1`。正式アイコン6点を含むビルド由来の配信ファイル163点が公開元とバイト単位で一致した。Hosting設定とキャッシュ設定、および既存Preview Channelの配信情報は公開前後で一致した。切り戻し先のv1.1.0はHostingバージョン `b42aaccef2ceebdb`、`live` のリリース識別子 `1796630207373000`。
+- 公開直後のChromium（390×844）で、Room右下の開始・終了位置、ラグ・椅子・机左の家具選択、設定、本棚と手紙の再読を確認した。アプリ由来のコンソールエラーは観測しなかった。公開前に分離したブラウザで用意した検証用の家具配置は更新後も表示された。既存ユーザーの実機での本番保存保持は継続確認。
+- 今回の公開に残るMUST・SHOULDなし。実天気連動のON/OFFに伴う出典表示と配置変化はLATER。Safari固有の挙動、他端末のSafeArea・OS側の文字拡大、Android実機、iPhoneでの雨音再生と中断後の復帰、重複配達・重複報酬防止も身内向け再訪テストとあわせて確認を続ける。
+
+| 本番配信の主要ファイル | SHA-256 |
+| --- | --- |
+| `index.html` | `2e4633b5cea9ac6d41e9049ae2514c20086512f12f96bfa0c5877273d473de2b` |
+| `flutter_bootstrap.js` | `5f876206377484ac3c3a143df4c29e4f6d2d81de611d16f2133d5b41d296cdc1` |
+| `main.dart.js` | `0e7624a80114fea6c0fe250ddae6f2400d966254d6a668f6a96d9d0954eaf4a8` |
+| `flutter_service_worker.js` | `a131df5ca46154cc4eb79044f7f5a14029c2f8bfccf8cef34e3ec3b5a9f5a88c` |
+| `manifest.json` | `43f4f9e73bdd721c3d801e31fd7662e672e84c6683235ccd5140eb7ec6516057` |
+| `version.json` | `bd1158864cb83ef3ec687da2a3564c97ab450908a4d23a0876e8280f66bb2bfc` |
+
+### スマートフォン実機確認用Preview
+
+- 企画側レビューでMUSTなし。承認済みの候補コミット `ca2ea8dcf45457288d7ed5c27c8f28ad466c20cb` を、2026-12-08 11:37:00 JSTにFirebase Hosting（`ametsuzuri-prototype`）の `room-ux-v111` へ配信した。Hostingバージョンは `d0b1d24928594e2e`、リリース識別子は `1796697420015000`。有効期限は2026-12-15 11:36:42 JST（7日間）。[実機確認用Preview](https://ametsuzuri-prototype--room-ux-v111-9vzz24pa.web.app/)
+- 配信元コミットで関連502件・全798件、ルート静的解析、`git diff --check`、Flutter 3.47.0のWebビルドが成功した。配信163ファイルが候補ビルドとバイト単位で一致し、`main.dart.js` のSHA-256は `0e7624a80114fea6c0fe250ddae6f2400d966254d6a668f6a96d9d0954eaf4a8`。ビルドのバージョン表示は `1.1.0+1`。
+- 配信版をChromiumの390×844表示で起動し、模様替えの開始・終了で右下位置が揃うことと、机の左から配置済み家具を選べることを確認した。アプリ由来のコンソールエラーは観測しなかった。本番と既存Preview `pwa-v110-update` は、リリース情報・主要配信ファイルが作業前後で一致した。
+- 企画側によるスマートフォン実機の必須確認は全5項目に合格。右下配置が以前より自然で、「模様替え」「おわる」を押しやすく、家具との視覚的な重なりは許容範囲だった。ラグ・椅子を選択でき、他の操作UIとSafeAreaにも問題はなかった。身内からも改善されたとの評価を得た。
+- ADR-003に基づく右下配置を正式採用し、企画側は公開工程へ進行可能と判断した。MUST・SHOULDなし。実天気連動のON/OFFに伴う出典表示と配置の変化は未確認で、公開後の継続確認（LATER）とする。候補版のSafariでの個別結果は未記録。確認端末以外でのSafeAreaやOS側の文字拡大も継続確認する。
+
+## v1.1.0の公開結果
+
+- 2026-12-07 16:56:47 JSTに、v1.1.0「いつもの暮らしに、雨の部屋を。」をFirebase Hosting（プロジェクト・サイトともに `ametsuzuri-prototype`）へ公開した。Hostingバージョンは `b42aaccef2ceebdb`、`live` のリリース識別子は `1796630207373000`。[公開Web版](https://ametsuzuri-prototype.web.app/)
+- 公開元はPR #33のマージコミット `2cd258302c7e9f8ebb5f4baa448ec13452a9244f`。マージ後のファイル内容は承認済みHEAD `507d4a5fc8844866af0e4074cec8bb53279d03b8` と一致。注釈付きタグ `v1.1.0` は公開後確認のあとに作成・pushし、リモートでも公開元を指すことを確認した。公開結果反映後の `master` は文書変更分だけ公開元から進む。[PR #33](https://github.com/LvnOs/AmeTsuzuri/pull/33)
+- 公開元のクリーンな `master` で、Flutter 3.47.0による関連テスト447件・全件798件、`fvm flutter analyze`、`git diff --check`（公開版v1.0.0との差分を含む）、`fvm flutter build web --no-pub` が成功。保存処理・保存キーと依存関係に差分なし。Manifest・HTML・正式アイコン6点を検証した。
+- 本番の `version.json` は `1.1.0`（ビルド番号 `1`）。正式アイコン6点を含むビルド由来の配信ファイル163点すべてが、公開元のファイルとバイト単位で一致した。Hosting設定・キャッシュ設定・配信オリジンは従来どおり。Preview Channelの配信状態も公開前後で一致した。切り戻し先のv1.0.0はHostingバージョン `4177ef2caabbd1bc`、`live` のリリース識別子 `1796514235485000`。
+- MacのChromeで「雨つづり。」のインストールボタンを確認した。既存ユーザーの保存領域から分離したChromiumセッションで、正式名称・説明文・テーマ色、Room、設定、初回の手紙、家具購入・配置、模様替え、本棚からの再読を確認した。どちらのセッションでもアプリ由来のコンソールエラーは観測しなかった。
+- iPhoneの実機確認は同一Preview URLで実施済み。Safariと既存ホーム画面の各入口での保存状態・設定の保持、既存アイコンの更新、新規追加時の正式アイコン、アプリ名、単独起動、SafeArea、位置情報と実天気連動、起動時の表示を確認した。本番更新時の保存データ保持は実機確認待ち。Android実機、iPhoneの雨音再生・中断後の復帰、重複配達・重複報酬防止も継続確認する。公開時点でMUSTなし。
+
+| 本番配信の主要ファイル | SHA-256 |
+| --- | --- |
+| `index.html` | `2e4633b5cea9ac6d41e9049ae2514c20086512f12f96bfa0c5877273d473de2b` |
+| `flutter_bootstrap.js` | `cdf3757e3cc96508dbef628c16b3d74de63d52e87ffc1caf0545c375b4b3f466` |
+| `main.dart.js` | `9d169811350b4fa479a917ebc5a7117932eca48594273102f8ebf4fdc0ba3a14` |
+| `flutter_service_worker.js` | `a131df5ca46154cc4eb79044f7f5a14029c2f8bfccf8cef34e3ec3b5a9f5a88c` |
+| `manifest.json` | `43f4f9e73bdd721c3d801e31fd7662e672e84c6683235ccd5140eb7ec6516057` |
+| `version.json` | `24d660117fcdb7ca307cb7faaf1938de25e49ecf60b85c131fb6812ac3be69cc` |
+
+### Preview Channelでの実機確認
+
+- 更新前の実機記録が準備済みとの指示を受け、`ametsuzuri-prototype` の `pwa-v110-update` をv1.0.0（Hostingバージョン `4177ef2caabbd1bc`）からv1.1.0候補へ同じURLで更新した。配信元コミットは `b207d7af86177815b3706c5dbcfbb3528e78a061`、新しいHostingバージョンは `f94e86ce0b155085`、有効期限は2026-12-14 14:59:39 JST。[Firebase HostingのPreview更新手順](https://firebase.google.com/docs/hosting/test-preview-deploy)
+- 配信元コミットで、Flutter 3.47.0の関連テスト447件、全件798件、ルート静的解析、`git diff --check`、Webビルドが成功。正式アイコン6点を含む配信13ファイルが候補ビルドとバイト単位で一致した。本番はリリース識別子 `1796514235485000` と配信12ファイルが作業前後で一致し、v1.0.0を維持した。
+- ChromeでRoomの起動、正式名称・説明・テーマ色、起動後の文書言語、インストールボタンを確認した。Manifestの解析と起動先・既定ID・scopeの継続を確認し、コンソールエラーは観測しなかった。
+
+| 配信した主要ファイル | SHA-256 |
+| --- | --- |
+| `index.html` | `2e4633b5cea9ac6d41e9049ae2514c20086512f12f96bfa0c5877273d473de2b` |
+| `flutter_bootstrap.js` | `e260e60d327c475b37dffcb93383c243200e45bc2c02da65205aff2d48754e05` |
+| `main.dart.js` | `9d169811350b4fa479a917ebc5a7117932eca48594273102f8ebf4fdc0ba3a14` |
+| `manifest.json` | `43f4f9e73bdd721c3d801e31fd7662e672e84c6683235ccd5140eb7ec6516057` |
+
+- iPhone実機（人間確認）のP0保存保持は4項目すべて確認済み。Safariと既存ホーム画面のそれぞれで更新前の状態を保持し、既読手紙・雫・購入家具・配置、雨音・実天気連動設定に問題なし。
+- iPhone実機のP1 PWA表示は6項目すべて確認済み。既存アイコンから正常起動し、正式アイコンと「雨つづり。」の表示名に更新された。アドレスバーは表示されず、SafeArea・画面レイアウトと新規追加時の正式アイコンに問題なし。
+- iPhone実機のP1既存機能は、Room・設定、家具購入・模様替え、本棚・手紙の再読、位置情報・実天気連動を確認済み。雨音の再生・中断後の復帰、重複配達・重複報酬防止は未確認。
+- iPhone実機のP2起動体験は2項目とも確認済み。起動時間に大きな問題はなく、起動時の白画面・黒画面は気にならないとの報告。
+- 企画側判断は「公開工程へ進行可能」。iPhoneの主要受入条件を満たし、MUST・SHOULDなし。Androidは端末の都合で全項目未検証。身内向けWebプロトタイプの公開段階では、Android、天候等による未確認項目を公開後に継続確認する。本番のバージョン更新時の保存保持は未検証。
+
+## v1.0.0の公開結果
+
+- 企画側の公開承認後、2026-12-06 08:43:57 JSTにv1.0.0「もっと自然に、雨のある部屋へ。」のFirebase Hosting（`ametsuzuri-prototype`）への公開完了を確認し、Web版プロトタイプの完成度を一区切りとした。公開元コミットは `7cd5767d16884a54a0193f184a64d3d3e4dc86b6`。リモートの注釈付きタグ `v1.0.0` が同じコミットを指すことを確認した。[公開Web版](https://ametsuzuri-prototype.web.app/)
+- Macで公開元のクリーンな `master` を検証した。直接関連テスト331件、`fvm flutter test --no-pub` 全798件、`fvm flutter analyze`、`git diff --check`、v0.9.0公開コミットからの差分検査、`fvm flutter build web --no-pub` が成功した。Firebase CLIの認証、プロジェクトとHosting公開元 `build/web` を照合した。
+- 公開前にSafariの新規プライベートウインドウでローカル配信の同一ビルドを確認した。初回表示、設定、テストメニュー、春から夏への背景切替、模様替えの開始・終了、机の左の家具選択が正常だった。
+- 公開直後にHTML、`flutter_bootstrap.js`、`main.dart.js`、`version.json` が公開元ビルドとバイト単位で一致した。アプリ本体のSHA-256は `9d169811350b4fa479a917ebc5a7117932eca48594273102f8ebf4fdc0ba3a14`。Chromeで起動、Roomの新しい操作UI、設定、模様替えと机の左の家具選択、テストメニューで春から夏への切替、通常プレイへの復帰を確認した。コンソールで観測したエラー1件はChrome拡張機能由来。アプリ由来のエラーは観測しなかった。画像遅延時の黒フレームの計測は公開前のCloud統合確認による。
+- 公開結果を記録した `master` は、タグが指す公開元コミットから文書変更分だけ進んでいる。
+
+## v0.9.0の公開結果
+
+- Step 5-C「公開」：2026-12-01 11:43:10 JSTにFirebase Hostingの公開完了を確認。公開元コミット `d3d98590a789c173aa354ba139cffe65d1993830` に注釈付きタグ `v0.9.0` を作成し、リモートで同じコミットを指すことを確認。[公開版](https://ametsuzuri-prototype.web.app/)
+- 最終HEADで個別51件・全783件、ルート静的解析、差分確認、Webビルドが成功。公開直後にHTML・bootstrap・アプリ本体がビルドとバイト一致。独立Chromeで起動とRoom、本棚の短文、模擬天気応答での取得成功時刻を確認。確認中に予期しないコンソールエラーなし。キャッシュを無効にした初回のRoom画像取得まで約2.9秒（1回の参考値）。
+
+- Step 5-B「公開判断」：企画側がStep 1〜5-Aを承認。人間によるSafari重点確認は問題なし（個別項目の結果は未記録）。
+
+- Step 5-A「公開前統合確認」完了：master `474bc42f9a7061189b9a592f5d73106e4c6ec2f3`。個別51件・全783件、ルート静的解析、差分確認、Webビルド成功。v0.8.0のタグがないため、本番公開済みと記録されたPR #21の `7efc318` を差分基準に使用。Step 1〜3と開発文書の変更を確認。Firebase CLIの対象は `ametsuzuri-prototype`、Hostingは `build/web`、ローカル・リモートともにv0.9.0タグなし。開発上の呼称はv0.9.0、アプリのバージョンは `1.0.0+1`。クリーンなmasterから生成した `main.dart.js` のSHA-256は `be71db249a7b1b637d5df20633701d96c80149588785c4535acd383a690aa345`。
+- 独立Chrome環境で初回配達・初読・雫30滴、家具購入・配置、本棚遷移・季節フィルターと短文、再読時の報酬重複防止、保存状態のリロード復元を確認。テスト応答で位置情報の許可・拒否、天気利用OFF、成功時刻、キャッシュあり・なしの更新失敗、復旧、通常Letterの配達・抑止・同日重複防止を確認。雨音ON・OFF・待機・リロード後の再開は表示で確認。タブ復帰は自動テストで確認。Room・設定・模様替えは320px・390px・1280px、本棚は320px・390pxを確認。設定シートは320px・文字1.5倍でも確認。観測したコンソールエラーは意図的に返したHTTP 503のみ。
+
+## 関連する検証資料
+
+- 背景の切替・遅延・再試行とSafariの検証は[PR #28](https://github.com/LvnOs/AmeTsuzuri/pull/28)・[PR #29](https://github.com/LvnOs/AmeTsuzuri/pull/29)、Roomの操作・Semantics・画面サイズ変更は[PR #30](https://github.com/LvnOs/AmeTsuzuri/pull/30)・[PR #35](https://github.com/LvnOs/AmeTsuzuri/pull/35)を参照。
+- v1.0.0のCloud統合確認は `3f6970759ab7fc20c846f98e0c8bab70172bb9f3`。公開承認時の報告では直接関連331件・全798件、ルート静的解析、Webビルド、差分検査、Chromium統合確認に合格。画像応答を約1.7秒遅延した条件で黒い観測フレームは0/16。Cloud側の未コミット差分はMac側で未確認。
+- [公開記録PR v0.9.0](https://github.com/LvnOs/AmeTsuzuri/pull/27)・[v1.0.0](https://github.com/LvnOs/AmeTsuzuri/pull/32)・[v1.1.0](https://github.com/LvnOs/AmeTsuzuri/pull/34)・[v1.1.1](https://github.com/LvnOs/AmeTsuzuri/pull/36)。
