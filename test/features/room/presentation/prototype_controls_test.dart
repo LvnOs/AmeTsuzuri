@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:ame_tsuzuri/features/furniture/model/furniture.dart';
@@ -407,6 +408,84 @@ void main() {
     expect(clock.elapsedSeconds, frozen);
   });
 
+  testWidgets('テストメニューの背後で雨と雨上がりの描画通知・位相を保つ', (tester) async {
+    await _pumpPrototypeRoom(tester);
+    final rain = find.byType(RainOverlay);
+    final roomContext = tester.element(rain);
+    final navigator = Navigator.of(roomContext);
+    final clock = tester.widget<RainOverlay>(rain).animation;
+    final intensity = clock.intensity;
+    var streakFrames = 0;
+    var glassFrames = 0;
+    clock.streakRepaint.addListener(() => streakFrames++);
+    clock.addListener(() => glassFrames++);
+
+    await tester.pump(const Duration(milliseconds: 750));
+    final beforeOpen = clock.elapsedSeconds;
+    final beforeOpenDistance = clock.farDistance;
+    await _openPrototypeMenu(tester);
+    final beforeTickStreak = streakFrames;
+    final beforeTickGlass = glassFrames;
+    await tester.pump(const Duration(seconds: 1));
+    expect(clock.elapsedSeconds, closeTo(beforeOpen + 1.5, 0.001));
+    expect(clock.farDistance - beforeOpenDistance, greaterThan(0));
+    expect(streakFrames, greaterThan(beforeTickStreak));
+    expect(glassFrames, greaterThan(beforeTickGlass));
+
+    // A dialog over the menu is not itself the Prototype menu.
+    unawaited(
+      showDialog<void>(
+        context: roomContext,
+        builder: (_) => const AlertDialog(),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    final covered = clock.elapsedSeconds;
+    await tester.pump(const Duration(seconds: 1));
+    expect(clock.elapsedSeconds, covered);
+    navigator.pop();
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(clock.elapsedSeconds, closeTo(covered + 0.5, 0.001));
+
+    final beforeClose = clock.elapsedSeconds;
+    navigator.pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(clock.elapsedSeconds, closeTo(beforeClose + 0.5, 0.001));
+    expect(clock.intensity, intensity);
+
+    await _selectPrototypeOperation(tester, 'prototypeWeatherSunny');
+    expect(clock.hasAfterRain, isTrue);
+    final drops = clock.residualDrops;
+    await _openPrototypeMenu(tester);
+    final age = clock.afterRainAge;
+    await tester.pump(const Duration(seconds: 1));
+    expect(clock.afterRainAge, closeTo(age + 1, 0.001));
+    expect(clock.residualDrops, same(drops));
+    expect(find.byType(LastRaindrop), findsNothing);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    final hidden = clock.afterRainAge;
+    await tester.pump(const Duration(seconds: 2));
+    expect(clock.afterRainAge, hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(clock.afterRainAge, closeTo(hidden + 0.5, 0.001));
+    navigator.pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    await _selectPrototypeOperation(tester, 'prototypeWeatherRain');
+    await _selectPrototypeOperation(tester, 'prototypeRainHeavy');
+    expect(clock.hasAfterRain, isFalse);
+    expect(clock.intensity, RainIntensity.heavy);
+    expect(find.byType(LastRaindrop), findsNothing);
+  });
+
   testWidgets('天気overrideでauto・rain・sunnyを切り替えて保存状態を変更しない', (tester) async {
     await _pumpPrototypeRoom(tester);
     final prefs = await SharedPreferences.getInstance();
@@ -417,12 +496,18 @@ void main() {
     expect(find.byType(SoftSunlight), findsNothing);
     expect(find.byType(LastRaindrop), findsNothing);
 
+    final clock = tester
+        .widget<RainOverlay>(find.byType(RainOverlay))
+        .animation;
     await _selectPrototypeOperation(tester, 'prototypeWeatherSunny');
-    expect(find.byType(RainOverlay), findsNothing);
+    expect(clock.hasAfterRain, isTrue);
+    expect(find.byType(WindowGlassRain), findsOneWidget);
     expect(find.byType(SoftSunlight), findsOneWidget);
-    expect(find.byType(LastRaindrop), findsOneWidget);
+    expect(find.byType(LastRaindrop), findsNothing);
 
     await _selectPrototypeOperation(tester, 'prototypeWeatherRain');
+    expect(clock.hasAfterRain, isFalse);
+    expect(clock.rainMix, lessThan(1));
     expect(find.byType(RainOverlay), findsOneWidget);
     expect(find.byType(SoftSunlight), findsNothing);
     expect(find.byType(LastRaindrop), findsNothing);
@@ -432,7 +517,11 @@ void main() {
         .widget<PrototypeControls>(find.byType(PrototypeControls))
         .onRainIntensityChanged(RainIntensity.heavy);
     await tester.pump();
-    expect(find.byType(RainOverlay), findsNothing);
+    expect(clock.hasAfterRain, isTrue);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 21));
+    expect(clock.hasRain, isFalse);
+    expect(find.byType(LastRaindrop), findsNothing);
 
     await _selectPrototypeOperation(tester, 'prototypeWeatherAuto');
     expect(find.byType(RainOverlay), findsOneWidget);
@@ -630,13 +719,17 @@ Future<void> _selectPrototypeOperation(
   String operationKey,
 ) => _selectPrototypeMenuItem(tester, find.byKey(ValueKey(operationKey)));
 
+Future<void> _openPrototypeMenu(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('prototypeControls')));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
 Future<void> _selectPrototypeMenuItem(
   WidgetTester tester,
   Finder operation,
 ) async {
-  await tester.tap(find.byKey(const ValueKey('prototypeControls')));
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 500));
+  await _openPrototypeMenu(tester);
   await tester.ensureVisible(operation);
   await tester.tap(operation);
   await tester.pump();

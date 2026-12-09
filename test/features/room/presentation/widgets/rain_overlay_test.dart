@@ -174,6 +174,27 @@ void main() {
     _stop(clock);
   });
 
+  testWidgets('P1の開始と再開の瞬間にガラス粒の位置を維持する', (tester) async {
+    final clock = _createClock();
+    clock.configure(raining: true, visible: true, tutorialCompleted: false);
+    await _pumpRain(tester, clock);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 750));
+    final wet = _record(tester, WindowGlassRain).centers;
+    clock.configure(raining: false, visible: true, tutorialCompleted: false);
+    await _pumpRain(tester, clock);
+    expect(_record(tester, WindowGlassRain).centers, wet);
+
+    await tester.pump(const Duration(seconds: 3));
+    expect(_record(tester, RainOverlay).lines, isEmpty);
+    final clearing = _record(tester, WindowGlassRain).centers;
+    expect(clearing, isNotEmpty);
+    clock.configure(raining: true, visible: true, tutorialCompleted: false);
+    await _pumpRain(tester, clock);
+    expect(_record(tester, WindowGlassRain).centers, clearing);
+    _stop(clock);
+  });
+
   testWidgets('両方の描画面がタップを透過する', (tester) async {
     final clock = _createClock();
     var taps = 0;

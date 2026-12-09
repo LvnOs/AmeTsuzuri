@@ -29,128 +29,114 @@ class RainOverlay extends StatelessWidget {
   }
 }
 
-typedef _StreakTrack = ({
-  double x,
-  double phase,
-  double speed,
-  double length,
-  double opacity,
-});
-
-List<_StreakTrack> _makeTracks(int count, int seed) {
-  final random = roomRainRandom(seed);
-  return List.generate(
-    count,
-    (_) => (
-      x: random(),
-      phase: random(),
-      speed: 0.72 + random() * 0.65,
-      length: 0.65 + random() * 0.65,
-      opacity: 0.55 + random() * 0.45,
-    ),
-    growable: false,
-  );
-}
-
-typedef _StreakStyle = ({
-  double length,
-  double width,
-  double slope,
-  Color color,
-});
-
 class _RainPainter extends CustomPainter {
   _RainPainter(this.animation, this.intensity, this.reducedMotion)
-    : super(repaint: reducedMotion ? null : animation);
+    : revision = animation.paintRevision,
+      super(repaint: reducedMotion ? null : animation.streakRepaint);
 
   final RoomRainAnimation animation;
   final RainIntensity intensity;
   final bool reducedMotion;
+  final int revision;
   final Paint _brush = Paint()..strokeCap = StrokeCap.round;
-
-  static final _farTracks = _makeTracks(
-    RainIntensity.heavy.preset.far.count,
-    roomRainSeed,
-  );
-  static final _nearTracks = _makeTracks(
-    RainIntensity.heavy.preset.near.count,
-    roomRainSeed + 1,
-  );
-  static const _far = (
-    length: 7.5,
-    width: 0.85,
-    slope: 0.16,
-    color: Color(0xffb4cbcc),
-  );
-  static const _near = (
-    length: 14.0,
-    width: 1.2,
-    slope: 0.23,
-    color: Color(0xffbfd4d2),
-  );
 
   @override
   void paint(Canvas canvas, Size size) {
     final preset = intensity.preset;
+    final mix = reducedMotion ? 1.0 : animation.rainMix;
     _paintStreaks(
       canvas,
       size,
-      _far,
-      _farTracks,
+      farRainStyle,
+      farRainTracks,
       preset.far,
       reducedMotion
           ? rainStillFrameSeconds * preset.far.speed
           : animation.farDistance,
+      animation.endingStreaks(near: false),
+      mix,
     );
     _paintStreaks(
       canvas,
       size,
-      _near,
-      _nearTracks,
+      nearRainStyle,
+      nearRainTracks,
       preset.near,
       reducedMotion
           ? rainStillFrameSeconds * preset.near.speed
           : animation.nearDistance,
+      animation.endingStreaks(near: true),
+      mix,
     );
   }
 
   void _paintStreaks(
     Canvas canvas,
     Size size,
-    _StreakStyle style,
-    List<_StreakTrack> tracks,
+    RainStreakStyle style,
+    List<RainStreakTrack> tracks,
     RainStreakPreset preset,
     double traveledDistance,
+    List<EndingRainStreak?> ending,
+    double mix,
   ) {
     final scale = size.width / rainReferenceWindowWidth;
-    final margin = style.length * 1.4 * scale;
-    final travel = size.height + 2 * margin;
-    final horizontalWrap = size.width + 2 * margin;
     _brush.strokeWidth = style.width * scale;
+    final age = animation.afterRainAge;
+
+    if (mix == 0) {
+      for (final line in ending) {
+        if (line == null || age >= line.lifetime) continue;
+        final traveled = age * line.velocity;
+        final (:x, :y, :length) = line.sample;
+        _draw(
+          canvas,
+          (x - traveled * style.slope) * scale,
+          (y + traveled) * scale,
+          length * scale,
+          line.opacityAt(age),
+          style,
+        );
+      }
+      return;
+    }
 
     for (var index = 0; index < preset.count; index++) {
       final track = tracks[index];
-      final distance =
-          track.phase * travel + traveledDistance * track.speed * scale;
-      final y = distance % travel - margin;
-      final x =
-          (track.x * horizontalWrap - distance * style.slope) % horizontalWrap -
-          margin;
-      final length = style.length * track.length * scale;
-      _brush.color = style.color.withValues(
-        alpha: preset.opacity * track.opacity,
+      final (:x, :y, :length) = sampleRainStreak(
+        track,
+        style,
+        size,
+        traveledDistance,
       );
-      canvas.drawLine(
-        Offset(x, y),
-        Offset(x - length * style.slope, y + length),
-        _brush,
-      );
+      final old = mix < 1 && index < ending.length ? ending[index] : null;
+      final opacity =
+          preset.opacity * track.opacity * mix +
+          (old?.opacityAt(age) ?? 0) * (1 - mix);
+      _draw(canvas, x, y, length, opacity, style);
     }
+  }
+
+  void _draw(
+    Canvas canvas,
+    double x,
+    double y,
+    double length,
+    double opacity,
+    RainStreakStyle style,
+  ) {
+    _brush.color = style.color.withValues(alpha: opacity);
+    canvas.drawLine(
+      Offset(x, y),
+      Offset(x - length * style.slope, y + length),
+      _brush,
+    );
   }
 
   @override
   bool shouldRepaint(covariant _RainPainter oldDelegate) =>
       oldDelegate.animation != animation ||
+      oldDelegate.revision != revision ||
       oldDelegate.intensity != intensity ||
       oldDelegate.reducedMotion != reducedMotion;
 }

@@ -321,6 +321,8 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
   int _outdoorSeasonSelection = 0;
   SeasonType? _letterSeasonOverride;
   WeatherType? _weatherOverride;
+  bool _weatherOverrideChanged = false;
+  bool _isPrototypeMenuCurrent = false;
   RainIntensity? _rainIntensityOverride;
   late final RoomRainAnimation _rainAnimation;
   late final AnimationController _arrivalController;
@@ -493,15 +495,31 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
 
     final reducedRainMotion = MediaQuery.disableAnimationsOf(context);
     final routeIsCurrent = ModalRoute.isCurrentOf(context) ?? true;
+    final roomVisible =
+        routeIsCurrent || (isPrototypeMode && _isPrototypeMenuCurrent);
     _rainAnimation.configure(
-      raining: effectiveWeather == WeatherType.rain,
-      visible:
-          routeIsCurrent &&
-          TickerMode.valuesOf(context).enabled &&
-          !reducedRainMotion,
+      raining: effectiveWeather == null
+          ? null
+          : effectiveWeather == WeatherType.rain,
+      visible: roomVisible && TickerMode.valuesOf(context).enabled,
+      reducedMotion: reducedRainMotion,
+      observation: (
+        date: today,
+        prototype: isPrototypeMode,
+        source: realWeather?.source,
+      ),
+      simulateTransition:
+          isPrototypeMode &&
+          _weatherOverrideChanged &&
+          _weatherOverride != null,
+      resetObservation:
+          isPrototypeMode &&
+          _weatherOverrideChanged &&
+          _weatherOverride == null,
       tutorialCompleted: readLetterProvider.tutorialCompleted,
       intensityOverride: isPrototypeMode ? _rainIntensityOverride : null,
     );
+    _weatherOverrideChanged = false;
     final room = _RoomBackgroundLayers(
       key: _roomLayersKey,
       season:
@@ -556,6 +574,7 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
       letterSeasonOverride: _letterSeasonOverride,
       onLetterSeasonChanged: _setLetterSeasonOverride,
       onWeatherChanged: _setWeatherOverride,
+      onPrototypeMenuCurrentChanged: _setPrototypeMenuCurrent,
       onRainIntensityChanged: _setRainIntensityOverride,
       onResetPrototype: _confirmPrototypeReset,
     );
@@ -576,8 +595,17 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
     setState(() => _letterSeasonOverride = season);
   }
 
+  void _setPrototypeMenuCurrent(bool isCurrent) {
+    if (!mounted || isCurrent == _isPrototypeMenuCurrent) return;
+    setState(() => _isPrototypeMenuCurrent = isCurrent);
+  }
+
   void _setWeatherOverride(WeatherType? weather) {
-    setState(() => _weatherOverride = weather);
+    if (_weatherOverride == weather) return;
+    setState(() {
+      _weatherOverride = weather;
+      _weatherOverrideChanged = true;
+    });
   }
 
   void _setRainIntensityOverride(RainIntensity? intensity) {
@@ -1523,6 +1551,7 @@ class _RoomBackgroundLayers extends StatelessWidget {
     required this.letterSeasonOverride,
     required this.onLetterSeasonChanged,
     required this.onWeatherChanged,
+    required this.onPrototypeMenuCurrentChanged,
     required this.onRainIntensityChanged,
     required this.onResetPrototype,
   });
@@ -1574,6 +1603,7 @@ class _RoomBackgroundLayers extends StatelessWidget {
   final SeasonType? letterSeasonOverride;
   final ValueChanged<SeasonType?> onLetterSeasonChanged;
   final ValueChanged<WeatherType?> onWeatherChanged;
+  final ValueChanged<bool> onPrototypeMenuCurrentChanged;
   final ValueChanged<RainIntensity?> onRainIntensityChanged;
   final VoidCallback onResetPrototype;
 
@@ -1592,7 +1622,7 @@ class _RoomBackgroundLayers extends StatelessWidget {
   ) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final rainWindow = effectiveWeather == WeatherType.rain
+        final rainWindow = rainAnimation.hasRain
             ? roomRainWindowRect(constraints.biggest)
             : null;
         return ClipRect(
@@ -1613,7 +1643,8 @@ class _RoomBackgroundLayers extends StatelessWidget {
                 ),
               if (effectiveWeather == WeatherType.sunny &&
                   previousWeather == WeatherType.rain &&
-                  weatherDate != null)
+                  weatherDate != null &&
+                  !rainAnimation.suppressLastRaindrop)
                 LastRaindrop(
                   key: ValueKey(
                     'lastRaindrop-${weatherDate!.toIso8601String()}',
@@ -1965,6 +1996,7 @@ class _RoomBackgroundLayers extends StatelessWidget {
     letterSeasonOverride: letterSeasonOverride,
     onLetterSeasonChanged: onLetterSeasonChanged,
     onWeatherChanged: onWeatherChanged,
+    onTestMenuCurrentChanged: onPrototypeMenuCurrentChanged,
     onRainIntensityChanged: onRainIntensityChanged,
     onReset: onResetPrototype,
   );

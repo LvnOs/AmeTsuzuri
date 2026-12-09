@@ -40,6 +40,7 @@ class PrototypeControls extends StatelessWidget {
     required this.letterSeasonOverride,
     required this.onLetterSeasonChanged,
     required this.onWeatherChanged,
+    required this.onTestMenuCurrentChanged,
     required this.onRainIntensityChanged,
     required this.onReset,
   });
@@ -53,6 +54,7 @@ class PrototypeControls extends StatelessWidget {
   final SeasonType? letterSeasonOverride;
   final ValueChanged<SeasonType?> onLetterSeasonChanged;
   final ValueChanged<WeatherType?> onWeatherChanged;
+  final ValueChanged<bool> onTestMenuCurrentChanged;
   final ValueChanged<RainIntensity?> onRainIntensityChanged;
   final VoidCallback onReset;
 
@@ -120,7 +122,10 @@ class PrototypeControls extends StatelessWidget {
       tooltip: 'テスト操作',
       color: const Color(0xFFFFFAEC),
       surfaceTintColor: Colors.transparent,
+      onOpened: () => onTestMenuCurrentChanged(true),
+      onCanceled: () => onTestMenuCurrentChanged(false),
       onSelected: (operation) {
+        onTestMenuCurrentChanged(false);
         switch (operation) {
           case PrototypeOperation.toggleDateMode:
             onToggleDateMode();
@@ -188,7 +193,7 @@ class PrototypeControls extends StatelessWidget {
         final modeItem = PopupMenuItem<PrototypeOperation>(
           height: _itemHeight,
           value: PrototypeOperation.toggleDateMode,
-          child: const Text('通常プレイに戻る'),
+          child: _TestMenuRouteStatus(onChanged: onTestMenuCurrentChanged),
         );
         return [modeItem, ..._prototypeItems()];
       },
@@ -330,4 +335,40 @@ class PrototypeControls extends StatelessWidget {
       ],
     );
   }
+}
+
+// The popup is transparent, but another route pushed above it must still
+// suspend the Room. Read status from inside this specific popup.
+class _TestMenuRouteStatus extends StatefulWidget {
+  const _TestMenuRouteStatus({required this.onChanged});
+
+  final ValueChanged<bool> onChanged;
+
+  @override
+  State<_TestMenuRouteStatus> createState() => _TestMenuRouteStatusState();
+}
+
+class _TestMenuRouteStatusState extends State<_TestMenuRouteStatus> {
+  ModalRoute<dynamic>? _route;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route != _route) {
+      _route = route;
+      // Also handle dismissal if a layout change unmounts the menu button.
+      final onChanged = widget.onChanged;
+      route?.popped.then((_) => onChanged(false));
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // A dismissed menu may still be reversing when its replacement opens.
+      if (mounted && route != null && route.isActive) {
+        widget.onChanged(route.isCurrent);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const Text('通常プレイに戻る');
 }
