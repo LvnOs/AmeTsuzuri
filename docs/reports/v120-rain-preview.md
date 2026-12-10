@@ -99,4 +99,14 @@ PR #41はマージ済み（`ccdec905e739bf54a843142aaa91016dbc9686a7`）。最�
 - `d810350`から`lib/`・`test/`・Asset・web・依存lockfile・Firebase設定は差分なし。pubspecはversion行のみ変更。本番`9e4c364`からの製品コード差分は承認済みRoom雨演出6ファイルのみ。保存Repository・キー・Asset・依存lockfile・PWA・Firebase設定は本番から差分なし。
 - ローカルとリモートにタグ`v1.2.0`なし。PR #41を取り込むmerge commitは`da5272a`。履歴書き換え・force pushは行っていない。Cloudの新規cloneで作業し、MacのSafari用worktreeにはアクセス・変更していない。
 
-**未完了の公開前確認：Mac Chromeの今回の起動・雨演出スモーク。** この環境はLinuxでMacに接続していない。補足Chromium確認も、環境の実行ファイル欠落、配布サイトHTTP 403、クラウドブラウザからローカル配信への接続拒否により完了できなかった。ブラウザ成功とは扱わない。今回のPRはドラフトとし、Macで同じWebビルドを起動して雨・雨上がりを確認後、独立レビューと公開工程へ進める。以前のMac Chrome性能比較・iPhone実機評価は上記の評価済み製品コードに対する記録として継承し、今回の実行結果と区別する。
+**Cloudで持ち越した確認：Mac Chromeの起動・雨演出スモーク。** Macでの結果は次節に記録。 この環境はLinuxでMacに接続していない。補足Chromium確認も、環境の実行ファイル欠落、配布サイトHTTP 403、クラウドブラウザからローカル配信への接続拒否により完了できなかった。ブラウザ成功とは扱わない。今回のPRはドラフトとし、Macで同じWebビルドを起動して雨・雨上がりを確認後、独立レビューと公開工程へ進める。以前のMac Chrome性能比較・iPhone実機評価は上記の評価済み製品コードに対する記録として継承し、今回の実行結果と区別する。
+
+### Task 8.1の残作業 — Mac Chromeスモーク（2026-12-11 JST）
+
+[PR #42](https://github.com/LvnOs/AmeTsuzuri/pull/42) の `8eeba348393e9c43f93aa078e65c0b80e5b61279` を確認。実機評価済み `d810350d1929577e145174609b485458513ba201` からの差分は文書4点と `pubspec.yaml` のバージョン行のみ。`git diff --check` は成功。
+
+- 固定Flutter 3.47.0で `flutter build web --no-pub --no-web-resources-cdn --output=/tmp/ame42-web` が成功。Task 6・7.1と同じrelease JS／CanvasKit・描画資源同梱設定。`version.json` は `1.2.0`／build `1` で、SHA-256もCloudの記録と一致。
+- macOS 26.7.3、Google Chrome 159.0.8154.58（ヘッドレス、900×700、DPR 1）。ローカルHTTP配信と分離ブラウザプロファイルで夏のRoomを起動し、Prototypeメニューで小雨・通常・大雨を選択。窓の雨脚とガラス雨粒、メニュー表示中の描画継続を画面キャプチャと連続フレームで確認。
+- 晴れへの切り替え後、雨脚が流れ去り、雨停止約5秒後にはガラスに残留水滴が見え、約23秒後には消失して窓の描画が静止した。雨を選ぶと降雨が再開した。この確認では終了時刻の厳密な計測は行っていない。
+- 手紙・本棚に遷移し、Roomに戻ると降雨描画が再開した。アプリ由来のコンソールエラー、未処理例外、HTTPエラーは検出されなかった。
+- Macスモークの指摘はMUST・SHOULDなし。Android実機と動きを軽減する設定の実機確認は引き続きLATER。全テスト・性能計測・iPhone実機評価は既存の記録を参照。次はTask 8.2の独立PRレビュー。
