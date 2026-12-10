@@ -75,3 +75,28 @@ iPhone 16e・iOS 27.2.1のホーム画面PWAで、更新検証専用Previewの�
 P0・P1、統合検証と性能比較、iPhone実機、発熱とバッテリー、PWA更新はいずれも企画判定良好。主要な技術検証は完了し、MUST・SHOULDはなし。Android実機と動きを軽減する設定の実機確認はLATER。同一オリジン更新の確認範囲は上記端末のホーム画面PWA。
 
 P0・P1は正式採用可能と評価。次は身内向けUX評価と企画側の正式採用・公開判断。本番はv1.1.1を維持する。
+
+## Task 8.1 — 正式採用・リリース準備（2026-12-11）
+
+企画側がP0・P1を現在の実装・描画パラメータのままv1.2.0へ正式採用し、本番公開へ進むことを決定。身内向けPreviewでは「雨がリアルになってよくなった」と評価された。遠景・近景の雨脚、窓ガラスの雨粒、雨量3段階、自然な雨脚終了、雨上がりの残留水滴、降雨再開、テストメニュー中の演出継続を採用する。追加調整は行わない。
+
+主要な技術検証は完了。既存記録では全812テスト・解析・Webビルド成功、Mac Chrome比較良好、iPhone Safari重要機能12/12、四季・横画面OK、20分間の発熱・バッテリー比較良好、iPhone PWA更新8/8。省電力性能の改善を証明したものではない。MUST・SHOULDなし。Android実機と動きを軽減する設定の実機確認はLATER。長期再訪率への効果は未検証で、v1.1.1からの身内向け再訪・UX評価は公開後も継続する。
+
+PR #41はマージ済み（`ccdec905e739bf54a843142aaa91016dbc9686a7`）。最新masterを履歴の書き換えなしで取り込んだ。実機評価済み`d810350d1929577e145174609b485458513ba201`から製品コードの変更はなく、バージョンを`1.2.0+1`へ更新する。保存方式・キー・依存関係・Asset・PWA・Firebase設定は維持する。
+
+本番はまだv1.1.1。今回はリリース準備と独立レビュー用PR作成までで、マージ・タグ作成・本番配信・既存Preview更新は行わない。公開工程ではレビュー完了、リリース対象SHAとversion.json、タグ重複、本番の保存保持と更新、切り戻し先を確認する。
+
+### Task 8.1の今回の検証（Cloud Linux）
+
+固定Flutter 3.47.0（`4cf24164269a5ebf0c16a028a00727d0e77bbb05`）で実施。RepositoryのCloud手順で本体と独立音声ツールの環境を準備し、lockfileを維持した。
+
+- `bash tool/cloud/run.sh flutter test --no-pub test/features/room/presentation/widgets/rain_overlay_test.dart test/features/room/presentation/widgets/room_rain_animation_test.dart test/features/room/presentation/prototype_controls_test.dart test/features/real_weather`：60件成功。
+- `bash tool/cloud/run.sh flutter analyze --no-pub`：ルート解析成功、指摘なし。
+- `bash tool/cloud/run.sh flutter test --no-pub`：全812件成功。
+- `git diff --check`：成功。
+- `bash tool/cloud/run.sh flutter build web --no-pub --no-web-resources-cdn`：成功。Task 6・7.1と同じrelease JS／CanvasKit・描画資源同梱設定。
+- `build/web/version.json`：version `1.2.0`、build_number `1`。SHA-256 `1817eeefd74c86c024576adf3ec49af03966924c8dcddb84c1879e2239f6654f`。
+- `d810350`から`lib/`・`test/`・Asset・web・依存lockfile・Firebase設定は差分なし。pubspecはversion行のみ変更。本番`9e4c364`からの製品コード差分は承認済みRoom雨演出6ファイルのみ。保存Repository・キー・Asset・依存lockfile・PWA・Firebase設定は本番から差分なし。
+- ローカルとリモートにタグ`v1.2.0`なし。PR #41を取り込むmerge commitは`da5272a`。履歴書き換え・force pushは行っていない。Cloudの新規cloneで作業し、MacのSafari用worktreeにはアクセス・変更していない。
+
+**未完了の公開前確認：Mac Chromeの今回の起動・雨演出スモーク。** この環境はLinuxでMacに接続していない。補足Chromium確認も、環境の実行ファイル欠落、配布サイトHTTP 403、クラウドブラウザからローカル配信への接続拒否により完了できなかった。ブラウザ成功とは扱わない。今回のPRはドラフトとし、Macで同じWebビルドを起動して雨・雨上がりを確認後、独立レビューと公開工程へ進める。以前のMac Chrome性能比較・iPhone実機評価は上記の評価済み製品コードに対する記録として継承し、今回の実行結果と区別する。
