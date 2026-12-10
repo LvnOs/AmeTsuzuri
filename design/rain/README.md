@@ -133,3 +133,7 @@ P0・P1のFlutter移植と企画確認は完了。雨脚の自然な終了、残
 ## Task 6 — 統合検証・描画負荷
 
 P1とTask 5.1を両方含むFlutter候補は `d810350d1929577e145174609b485458513ba201`。全件テストと、公開タグv1.1.1を基準にした同条件のFlutter Web計測は[統合検証レポート](../../docs/reports/v120-rain-integration-performance.md)に記録した。
+
+## 実機評価・PWA更新検証
+
+P0・P1は主要な技術検証を完了し、企画判定は良好。iPhoneホーム画面PWAで同一オリジン更新は8/8項目OK、MUST・SHOULDなし。Android実機と動きを軽減する設定の実機確認はLATER。次は身内向けUX評価と企画側の正式採用・公開判断。本番はv1.1.1を維持する。[実機評価記録](../../docs/reports/v120-rain-preview.md)
