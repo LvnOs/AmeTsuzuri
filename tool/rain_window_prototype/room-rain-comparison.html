@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>窓辺の雨を比べる｜雨つづり。</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, sans-serif;
+      color: #eee6d6;
+      background: #171f1c;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main {
+      width: min(100% - 24px, 730px);
+      margin: 0 auto;
+      padding: 22px 0 28px;
+    }
+
+    h1 {
+      margin: 0 0 14px;
+      font: 500 clamp(1.35rem, 4vw, 2rem)/1.3 "Hiragino Mincho ProN", "Yu Mincho", serif;
+    }
+
+    .comparison {
+      display: grid;
+      gap: 14px;
+      align-items: start;
+    }
+
+    .room {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      width: 100%;
+      aspect-ratio: 390 / 700;
+      background: #000;
+      outline: 1px solid #48534a;
+    }
+
+    .room img,
+    .room canvas {
+      position: absolute;
+      display: block;
+      pointer-events: none;
+    }
+
+    .background,
+    .room-base {
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .background {
+      object-position: 51% 3%;
+      transform-origin: 51% 3%;
+      transform: scale(0.66);
+    }
+
+    /* Flutter Align places the same fraction of the child and the Room together. */
+    .prop {
+      left: var(--x);
+      top: var(--y);
+      width: var(--width);
+      transform: translate(calc(-1 * var(--x)), calc(-1 * var(--y)))
+        scale(var(--scale-x, 1), var(--scale-y, 1));
+    }
+
+    .post    { --x: 25%;   --y: 32.5%;   --width: 19%; }
+    .rug     { --x: 62.5%; --y: 101.75%; --width: 80%;  --scale-y: 0.75; }
+    .curtain { --x: 50%;   --y: 8.5%;    --width: 100%; --scale-x: 0.91; --scale-y: 1.3; }
+    .bottle  { --x: 79%;   --y: 41%;     --width: 13%; }
+    .vase    { --x: 66.5%; --y: 42%;     --width: 9.1%; }
+    .flower  { --x: 67%;   --y: 37%;     --width: 13%; }
+    .chair   { --x: 50%;   --y: 86%;     --width: 47%; }
+
+    form {
+      display: grid;
+      gap: 14px;
+      padding: 14px;
+      border: 1px solid #435247;
+      border-radius: 8px;
+      background: #242f28;
+      font-size: 0.88rem;
+    }
+
+    fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+    legend { padding: 0 0 6px; color: #d5cdbb; }
+    .choices, .playback {
+      display: grid;
+      grid-auto-columns: minmax(0, 1fr);
+      grid-auto-flow: column;
+      gap: 4px;
+    }
+
+    .choice, button {
+      display: grid;
+      place-items: center;
+      padding: 4px;
+      min-height: 44px;
+      border: 1px solid #59675b;
+      border-radius: 5px;
+      background: #303d34;
+      color: inherit;
+      text-align: center;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .choice { position: relative; }
+    .choice input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .choice:has(:checked) {
+      color: #202b24;
+      background: #dbdec8;
+      border-color: #dbdec8;
+    }
+
+    .choice:has(:focus-visible), button:focus-visible, .layer:has(:focus-visible) {
+      outline: 2px solid #f0c790;
+      outline-offset: 2px;
+    }
+
+    .layer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 4px;
+    }
+
+    .layer input { width: 17px; height: 17px; margin: 0; accent-color: #dbdec8; }
+    fieldset:disabled { color: #aaafa4; }
+    button:disabled { opacity: 0.55; cursor: default; }
+    [hidden] { display: none; }
+    #load-error { margin: 0; color: #ffd8b0; }
+    .rain-status { margin: 8px 0; color: #d5cdbb; }
+    #toggle-rain { width: 100%; }
+
+    @media (min-width: 700px) {
+      .comparison { grid-template-columns: 390px minmax(0, 1fr); gap: 24px; }
+    }
+
+    @media (max-width: 699px) {
+      main { max-width: 390px; }
+    }
+  </style>
+  <script defer src="./room-rain-comparison.js"></script>
+</head>
+<body>
+  <main>
+    <h1>窓辺の雨を比べる</h1>
+    <div class="comparison">
+      <div class="room" id="room" role="img" aria-label="夏の庭が窓から見える、絵本調の部屋">
+        <img class="background" src="../../assets/images/room/outdoor_summer.png" alt="">
+        <canvas id="streaks" width="1" height="1" aria-hidden="true"></canvas>
+        <img class="prop post" src="../../assets/images/room/post.png" alt="">
+        <canvas id="glass" width="1" height="1" aria-hidden="true"></canvas>
+        <img class="room-base" id="room-base" src="../../assets/images/room/room_base.png" alt="">
+        <img class="prop rug" src="../../assets/images/room/rug.png" alt="">
+        <img class="prop curtain" src="../../assets/images/room/curtain.png" alt="">
+        <img class="prop bottle" src="../../assets/images/room/bottle.png" alt="">
+        <img class="prop vase" src="../../assets/images/room/vase.png" alt="">
+        <img class="prop flower" src="../../assets/images/room/flower_initial.png" alt="">
+        <img class="prop chair" src="../../assets/images/room/chair.png" alt="">
+      </div>
+      <form id="controls">
+        <fieldset>
+          <legend>表示</legend>
+          <div class="choices">
+            <label class="choice"><input type="radio" name="mode" value="current">現行の雨脚</label>
+            <label class="choice"><input type="radio" name="mode" value="prototype" checked>試作</label>
+            <label class="choice"><input type="radio" name="mode" value="none">雨なし</label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>雨量</legend>
+          <div class="choices">
+            <label class="choice"><input type="radio" name="intensity" value="light">小雨</label>
+            <label class="choice"><input type="radio" name="intensity" value="normal" checked>通常</label>
+            <label class="choice"><input type="radio" name="intensity" value="heavy">大雨</label>
+          </div>
+        </fieldset>
+        <fieldset id="prototype-layers">
+          <legend>試作のレイヤー</legend>
+          <label class="layer"><input type="checkbox" name="far" checked>遠景の雨脚</label>
+          <label class="layer"><input type="checkbox" name="near" checked>近景の雨脚</label>
+          <label class="layer"><input type="checkbox" name="drops" checked>窓ガラスの雨粒</label>
+        </fieldset>
+        <fieldset id="after-rain-controls">
+          <legend>雨上がり時間</legend>
+          <div class="choices">
+            <label class="choice"><input type="radio" name="afterRain" value="short">短め</label>
+            <label class="choice"><input type="radio" name="afterRain" value="normal" checked>標準</label>
+            <label class="choice"><input type="radio" name="afterRain" value="long">長め</label>
+          </div>
+          <p class="rain-status" id="rain-status" role="status"></p>
+          <button id="toggle-rain" type="button">雨を止める</button>
+        </fieldset>
+        <div class="playback">
+          <button id="pause" type="button">一時停止</button>
+          <button id="restart" type="button">最初から</button>
+        </div>
+        <p id="load-error" role="alert" hidden>Roomの読み込みに失敗しました。リポジトリ直下から配信して開き直してください。</p>
+      </form>
+    </div>
+  </main>
+</body>
+</html>

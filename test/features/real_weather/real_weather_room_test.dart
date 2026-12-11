@@ -29,6 +29,108 @@ Future<void> _until(WidgetTester tester, bool Function() ready) async {
 }
 
 void main() {
+  testWidgets('有効な雨の成功結果から晴れに変わったときだけP1を開始する', (tester) async {
+    var now = DateTime(2026, 8, 7, 9);
+    const rain = (
+      status: 200,
+      body: '{"current":{"weather_code":61,"rain":1,"showers":0}}',
+    );
+    const sunny = (
+      status: 200,
+      body: '{"current":{"weather_code":0,"rain":0,"showers":0}}',
+    );
+    var reply = sunny;
+    SharedPreferences.setMockInitialValues({
+      'readLetterState': jsonEncode({
+        'version': 3,
+        'receivedLetters': {'tutorial_001': '2026-08-07'},
+        'deliveredLetters': {'2026-08-07': 'tutorial_001'},
+        'hasOpenedTutorialBottle': true,
+        'tutorialCompleted': true,
+      }),
+    });
+    await tester.pumpWidget(
+      AmeTsuzuriApp(
+        now: () => now,
+        realWeatherService: RealWeatherService(
+          locate: () async => (latitude: 35.0, longitude: 139.0),
+          request: (_) async => reply,
+        ),
+      ),
+    );
+    await _until(
+      tester,
+      () => find.byType(PrototypeControls).evaluate().isNotEmpty,
+    );
+    final context = tester.element(find.byType(PrototypeControls));
+    final weather = context.read<RealWeatherProvider>();
+    final audio = context.read<AmbientSoundProvider>();
+    await _until(tester, () => weather.isLoaded);
+    final overlay = find.byType(RainOverlay);
+
+    await weather.enableOrRetry();
+    await tester.pump();
+    expect(overlay, findsNothing);
+    expect(find.byType(SoftSunlight), findsOneWidget);
+
+    reply = rain;
+    await weather.refresh(force: true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 750));
+    final animation = tester.widget<RainOverlay>(overlay).animation;
+    final prefs = await SharedPreferences.getInstance();
+    final readBefore = prefs.getString('readLetterState');
+
+    reply = (status: 503, body: '');
+    await weather.refresh(force: true);
+    await tester.pump();
+    expect(weather.failure, isNotNull);
+    expect(animation.hasAfterRain, isFalse);
+    expect(tester.widget<RainOverlay>(overlay).animation, same(animation));
+    expect(audio.effectiveWeather, WeatherType.rain);
+
+    reply = sunny;
+    await weather.refresh(force: true);
+    await tester.pump();
+    expect(animation.hasAfterRain, isTrue);
+    expect(find.byType(LastRaindrop), findsNothing);
+    expect(find.byType(SoftSunlight), findsOneWidget);
+    expect(audio.effectiveWeather, WeatherType.sunny);
+    await tester.pump(const Duration(seconds: 1));
+    final age = animation.afterRainAge;
+    await weather.refresh();
+    await tester.pump();
+    expect(animation.afterRainAge, age);
+    expect(prefs.getString('readLetterState'), readBefore);
+
+    reply = rain;
+    await weather.refresh(force: true);
+    await tester.pump();
+    expect(animation.rainMix, lessThan(1));
+    await tester.pump(const Duration(seconds: 2));
+    expect(animation.rainMix, 1);
+
+    now = now.add(const Duration(minutes: 31));
+    await tester.pump(const Duration(minutes: 31));
+    expect(weather.current, isNull);
+    expect(overlay, findsNothing);
+    reply = sunny;
+    await weather.refresh();
+    await tester.pump();
+    expect(animation.hasAfterRain, isFalse);
+    expect(overlay, findsNothing);
+
+    reply = rain;
+    await weather.refresh(force: true);
+    await tester.pump();
+    expect(overlay, findsOneWidget);
+    weather.disable();
+    await tester.pump();
+    expect(animation.hasAfterRain, isFalse);
+    expect(overlay, findsNothing);
+    expect(audio.effectiveWeather, isNull);
+  });
+
   testWidgets('取得成功時刻と更新状態をキャッシュの有効期間だけ表示する', (tester) async {
     SharedPreferences.setMockInitialValues({});
     var now = DateTime(2026, 12, 1, 7, 30);
