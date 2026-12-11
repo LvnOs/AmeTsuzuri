@@ -1,8 +1,24 @@
 # Web版の公開・切り戻し記録
 
-## v1.2.0 リリース準備中（未公開）
+## v1.2.0の公開結果
 
-P0・P1の正式採用を2026-12-11に決定。バージョンは`1.2.0+1`。本番はv1.1.1のままで、タグ・本番デプロイ・既存Previewの変更は未実施。身内向け再訪・UX評価は公開後も継続する。採用範囲、既存の実機・PWA評価、LATERは[Preview評価記録](v120-rain-preview.md#task-81--正式採用リリース準備2026-12-11)を参照。
+- 2026-12-11 09:05:32 JSTにv1.2.0（`1.2.0+1`）をFirebase Hostingに公開した。プロジェクト・サイトはともに `ametsuzuri-prototype`。Hostingバージョンは `4340bf29232c7c8c`、`live` のリリース識別子は `1796947532426000`。[公開Web版](https://ametsuzuri-prototype.web.app/)
+- 公開元はPR #42のマージコミット `295caffe7d2f4b955e4635561497d7ce97f1cbdb`。承認済みHEAD `d193467eb8f03c26c5766bed74319311a7060a14` とファイル内容が一致し、PR #41のマージを保持した。注釈付きタグ `v1.2.0` は公開後確認を終えてから公開元に付け、リモートでも参照先を照合した。[PR #42](https://github.com/LvnOs/AmeTsuzuri/pull/42)
+- 固定Flutter 3.47.0で関連60件・全812件、ルートの `flutter analyze --no-pub`、`git diff --check` が成功した。Webビルドは `flutter build web --no-pub --no-web-resources-cdn`（release JS／CanvasKit・描画資源同梱）。実機評価済み候補との差分は文書4点とバージョン行。v1.1.1から保存処理・保存キー・依存ロック・Asset・PWA・Firebase設定の差分はなし。
+- 本番 `version.json` は `1.2.0`／build `1`。配信164ファイルがビルドとバイト単位で一致した。キャッシュ設定とPreview 4チャンネルの配信情報が公開前後で一致した。
+- 切り戻し先はv1.1.1。公開元 `9e4c364bc551539ad34046d5dc82c1e8133ffb88`、Hostingバージョン `db5ba63258b604d4`、直前の `live` リリース `1796704495391000`。
+- 公開直後のMac Chrome（ヘッドレス、900×700、DPR 1）で、起動とRoom、雨量3段階、窓ガラスの雨粒、雨脚の終了、残留水滴、降雨再開、テストメニュー中の描画、手紙・本棚・家具目録への遷移と復帰を確認。アプリ由来のコンソールエラーは検出されなかった。v1.1.1で用意した分離プロファイルの手紙保存状態を更新後に照合した。
+- 次はTask 8.4。iPhone Safariと既存ホーム画面PWAをそれぞれ同じ起動入口で開き、新しい雨演出、既読・雫残高・家具・設定・チュートリアルの保持、報酬重複の有無、再起動後の保持を確認する。Android実機、動きを軽減する設定の実機確認、長期再訪への効果はLATER。身内向け再訪・UX評価は継続する。[リリース準備・実機評価記録](v120-rain-preview.md)
+
+| 本番配信の主要ファイル | SHA-256 |
+| --- | --- |
+| `index.html` | `2e4633b5cea9ac6d41e9049ae2514c20086512f12f96bfa0c5877273d473de2b` |
+| `flutter_bootstrap.js` | `29eba7ec912b9a7faee56fac8ed86b84547bb2ad14eed8f4ffe8e9f3d50ca898` |
+| `main.dart.js` | `a5c126ecbd1161448b68c7098d639f78976552ca4192c690aeede15c04d1cc0b` |
+| `flutter_service_worker.js` | `a131df5ca46154cc4eb79044f7f5a14029c2f8bfccf8cef34e3ec3b5a9f5a88c` |
+| `manifest.json` | `43f4f9e73bdd721c3d801e31fd7662e672e84c6683235ccd5140eb7ec6516057` |
+| `version.json` | `1817eeefd74c86c024576adf3ec49af03966924c8dcddb84c1879e2239f6654f` |
+
 
 Firebase Hostingの公開記録と公開後の検証結果をバージョン別に掲載する。公開と配信照合の手順は[公開手順](../../.agents/skills/release-deploy/SKILL.md)を参照。
 
