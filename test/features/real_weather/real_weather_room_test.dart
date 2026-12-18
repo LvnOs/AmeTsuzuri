@@ -3,7 +3,12 @@ import 'dart:convert';
 
 import 'package:ame_tsuzuri/app/ame_tsuzuri_app.dart';
 import 'package:ame_tsuzuri/features/ambient_sound/provider/ambient_sound_provider.dart';
+import 'package:ame_tsuzuri/features/bookshelf/presentation/bookshelf_page.dart';
+import 'package:ame_tsuzuri/features/furniture/provider/catalog_provider.dart';
+import 'package:ame_tsuzuri/features/furniture/provider/placed_furniture_provider.dart';
+import 'package:ame_tsuzuri/features/letters/presentation/letter_page.dart';
 import 'package:ame_tsuzuri/features/letters/provider/read_letter_provider.dart';
+import 'package:ame_tsuzuri/features/letters/provider/shizuku_provider.dart';
 import 'package:ame_tsuzuri/features/real_weather/presentation/real_weather_panel.dart';
 import 'package:ame_tsuzuri/features/real_weather/provider/real_weather_provider.dart';
 import 'package:ame_tsuzuri/features/real_weather/repository/weather_location_repository.dart';
@@ -252,6 +257,225 @@ void main() {
     expect(read.deliveredLetterIdOn(date.today), 'tutorial_001');
     expect(find.byType(RealWeatherPanel), findsNothing);
     expect(calls, 0);
+    await tester.pump();
+    expect(
+      tester
+          .widget<PrototypeControls>(find.byType(PrototypeControls))
+          .showWeather,
+      isFalse,
+    );
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+    await _until(
+      tester,
+      () => tester
+          .widget<PrototypeControls>(find.byType(PrototypeControls))
+          .showWeather,
+    );
+    await tester.tap(find.byKey(const ValueKey('roomSettings')));
+    await _until(tester, () => find.text('現在地の天気を使う').evaluate().isNotEmpty);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(RealWeatherPanel), findsOneWidget);
+    expect(calls, 0);
+    await tester.ensureVisible(find.text('現在地の天気を使う'));
+    await tester.tap(find.text('現在地の天気を使う'));
+    await _until(tester, () => find.text('再試行').evaluate().isNotEmpty);
+    expect(calls, 1);
+    await tester.ensureVisible(find.text('再試行'));
+    await tester.tap(find.text('再試行'));
+    await _until(tester, () => calls == 2);
+    await _until(tester, () => find.text('再試行').evaluate().isNotEmpty);
+    await tester.ensureVisible(find.text('天気の利用をやめる'));
+    await tester.tap(find.text('天気の利用をやめる'));
+    await _until(tester, () => find.text('現在地の天気を使う').evaluate().isNotEmpty);
+    expect(calls, 2);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  // Exercise the production repositories and a fresh App tree, not just fake
+  // provider snapshots. Old saves intentionally omit the bottle flag.
+  for (final scenario in [
+    (version: 1, bottle: false, bought: false, placed: false, completed: false),
+    (version: 2, bottle: false, bought: true, placed: false, completed: false),
+    (version: 3, bottle: false, bought: true, placed: true, completed: false),
+    (version: 3, bottle: true, bought: false, placed: false, completed: false),
+    (version: 3, bottle: true, bought: true, placed: true, completed: true),
+  ]) {
+    testWidgets('旧保存・完了後の再起動で状態を保つ: $scenario', (tester) async {
+      final day = DateTime(2026, 8, 7);
+      final purchased = scenario.bought ? ['wooden_mug'] : <String>[];
+      final placed = scenario.placed
+          ? {'living_room_desk_surface_left': 'wooden_mug'}
+          : <String, String>{};
+      final balance = scenario.bought ? 0 : 30;
+      final shizuku = jsonEncode({
+        'version': 1,
+        'currentShizuku': balance,
+        'rewardedLetterIds': ['tutorial_001'],
+      });
+      SharedPreferences.setMockInitialValues({
+        'readLetterState': jsonEncode({
+          'version': scenario.version,
+          'receivedLetters': {'tutorial_001': '2026-08-07'},
+          if (scenario.version != 1)
+            'deliveredLetters': {'2026-08-07': 'tutorial_001'},
+          if (scenario.bottle) 'hasOpenedTutorialBottle': true,
+          if (scenario.completed) 'tutorialCompleted': true,
+        }),
+        'shizukuState': shizuku,
+        'purchasedFurnitureIds': purchased,
+        'placedFurnitureIds': jsonEncode(placed),
+        'weatherLocationSetting': 'retryRequired',
+      });
+      var locationCalls = 0;
+      Future<BuildContext> start() async {
+        await tester.pumpWidget(
+          AmeTsuzuriApp(
+            now: () => day,
+            realWeatherService: RealWeatherService(
+              locate: () async {
+                locationCalls++;
+                throw LocationFailure.denied;
+              },
+            ),
+          ),
+        );
+        final context = tester.element(find.byType(PrototypeControls));
+        await _until(
+          tester,
+          () =>
+              context.read<ReadLetterProvider>().isLoaded &&
+              context.read<ShizukuProvider>().isLoaded &&
+              context.read<CatalogProvider>().isLoaded &&
+              context.read<PlacedFurnitureProvider>().isLoaded &&
+              context.read<RealWeatherProvider>().isLoaded,
+        );
+        await tester.pump();
+        return context;
+      }
+
+      void verify(BuildContext context, {required bool completed}) {
+        final reads = context.read<ReadLetterProvider>();
+        final drops = context.read<ShizukuProvider>();
+        expect(reads.receivedLetters, {'tutorial_001': day});
+        expect(reads.deliveredLetters, {'2026-08-07': 'tutorial_001'});
+        expect(reads.hasOpenedTutorialBottle, scenario.bottle);
+        expect(reads.tutorialCompleted, completed);
+        expect(drops.currentShizuku, balance);
+        expect(drops.rewardedLetterIds, {'tutorial_001'});
+        expect(drops.bottleRecordCount, 1);
+        expect(
+          context.read<CatalogProvider>().purchasedFurnitureIds,
+          purchased.toSet(),
+        );
+        expect(
+          context.read<PlacedFurnitureProvider>().placedFurnitureIds,
+          placed,
+        );
+        expect(context.read<RealWeatherProvider>().isEnabled, isTrue);
+        expect(locationCalls, 0);
+      }
+
+      var context = await start();
+      verify(context, completed: scenario.completed);
+      final eligible = scenario.bottle || scenario.bought || scenario.placed;
+      expect(
+        find.byKey(const ValueKey('tutorialBottleGlow')),
+        !scenario.completed && !eligible ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('tutorialBookshelfGlow')),
+        !scenario.completed && eligible ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('tutorialBottleToBookshelfMovingLight')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('tutorialLetterToBottleMovingLight')),
+        findsNothing,
+      );
+      if (eligible && !scenario.completed) {
+        await tester.tap(find.byKey(const ValueKey('bookshelfTapArea')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.tap(find.text('本棚を開く'));
+        await _until(
+          tester,
+          () => context.read<ReadLetterProvider>().tutorialCompleted,
+        );
+        await _until(
+          tester,
+          () => find.byType(BookshelfPage).evaluate().isNotEmpty,
+        );
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.byType(BookshelfPage), findsOneWidget);
+      }
+      final prefs = await SharedPreferences.getInstance();
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      await prefs.reload();
+      context = await start();
+      verify(context, completed: eligible || scenario.completed);
+      expect(
+        find.byKey(const ValueKey('tutorialBottleGlow')),
+        eligible ? findsNothing : findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('tutorialBookshelfGlow')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('tutorialBottleToBookshelfMovingLight')),
+        findsNothing,
+      );
+      expect(prefs.getString('shizukuState'), shizuku);
+      expect(prefs.getStringList('purchasedFurnitureIds'), purchased);
+      expect(prefs.getString('placedFurnitureIds'), jsonEncode(placed));
+      expect(prefs.getString('weatherLocationSetting'), 'retryRequired');
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('報酬保存済み・既読未保存で再起動しても初回報酬は重複しない', (tester) async {
+    final day = DateTime(2026, 8, 7);
+    SharedPreferences.setMockInitialValues({
+      'readLetterState': jsonEncode({
+        'version': 3,
+        'receivedLetters': <String, String>{},
+        'deliveredLetters': {'2026-08-07': 'tutorial_001'},
+      }),
+      'shizukuState': jsonEncode({
+        'version': 1,
+        'currentShizuku': 30,
+        'rewardedLetterIds': ['tutorial_001'],
+      }),
+    });
+    await tester.runAsync(() async {
+      for (final asset in [
+        'assets/data/letters.yaml',
+        'assets/letters/tutorial_001.md',
+      ]) {
+        rootBundle.evict(asset);
+        await rootBundle.loadString(asset);
+      }
+    });
+    await tester.pumpWidget(AmeTsuzuriApp(now: () => day));
+    final context = tester.element(find.byType(PrototypeControls));
+    final reads = context.read<ReadLetterProvider>();
+    final drops = context.read<ShizukuProvider>();
+    await _until(tester, () => reads.isLoaded && drops.isLoaded);
+    expect(reads.readLetterIds, isEmpty);
+    expect(drops.currentShizuku, 30);
+    await tester.tap(find.byKey(const ValueKey('letterTapArea')));
+    await tester.pump();
+    await tester.runAsync(() async {});
+    await _until(tester, () => reads.readLetterIds.contains('tutorial_001'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(LetterPage), findsOneWidget);
+    expect(drops.currentShizuku, 30);
+    expect(drops.rewardedLetterIds, {'tutorial_001'});
+    expect(drops.bottleRecordCount, 1);
+    final prefs = await SharedPreferences.getInstance();
+    expect(jsonDecode(prefs.getString('shizukuState')!)['currentShizuku'], 30);
+    await tester.pumpWidget(const SizedBox());
   });
 
   for (final size in const [

@@ -657,7 +657,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     expect(harness.read.hasOpenedTutorialBottle, isTrue);
-    expect(find.text('気に入った家具を、ひとつ迎えてみましょう。'), findsOneWidget);
+    expect(find.text('集めた雫で、好きなときに家具を迎えられます。'), findsOneWidget);
   });
 
   testWidgets('reset失敗時は中継画面で再試行できる', (tester) async {

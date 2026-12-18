@@ -75,13 +75,10 @@ _TutorialTarget _resolveTutorialTarget({
         ? _TutorialTarget.letter
         : _TutorialTarget.none;
   }
-  if (hasPlacedFurniture) {
+  if (hasOpenedTutorialBottle || hasPurchasedFurniture || hasPlacedFurniture) {
     return _TutorialTarget.bookshelf;
   }
-  if (!hasOpenedTutorialBottle && !hasPurchasedFurniture) {
-    return _TutorialTarget.bottle;
-  }
-  return _TutorialTarget.none;
+  return _TutorialTarget.bottle;
 }
 
 class RoomPage extends StatefulWidget {
@@ -482,16 +479,20 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
         ? _TutorialTarget.none
         : tutorialTarget;
     _scheduleTutorialGlowSync(visibleTutorialTarget);
-    final showRearrangeButton =
+    final canUseRoomControls =
         appDateProvider.isLoaded &&
-        readLetterProvider.isLoaded &&
-        catalogProvider.isLoaded &&
-        placedFurnitureProvider.isLoaded &&
-        readLetterProvider.tutorialCompleted &&
         !_isArrivalAnimating &&
         !_isNavigatingFromRoom &&
         !_isPrototypeOperationRunning &&
         _tutorialMove == _TutorialMove.none;
+    final showRearrangeButton =
+        canUseRoomControls &&
+        readLetterProvider.isLoaded &&
+        catalogProvider.isLoaded &&
+        placedFurnitureProvider.isLoaded &&
+        readLetterProvider.tutorialCompleted;
+    final showWeather =
+        !isPrototypeMode && canUseRoomControls && !_isRearrangeMode;
 
     final reducedRainMotion = MediaQuery.disableAnimationsOf(context);
     final routeIsCurrent = ModalRoute.isCurrentOf(context) ?? true;
@@ -545,6 +546,7 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
       selectedRearrangeSlotId: _selectedRearrangeSlotId,
       isRearrangeSaving: _isRearrangeSaving,
       showRearrangeButton: showRearrangeButton,
+      showWeather: showWeather,
       onToggleRearrangeMode: _toggleRearrangeMode,
       onSelectRearrangeSlot: _selectRearrangeSlot,
       purchasedFurnitureIds: catalogProvider.purchasedFurnitureIds,
@@ -705,8 +707,9 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
     final placedFurnitureProvider = context.read<PlacedFurnitureProvider>();
     final currentFurnitureId =
         placedFurnitureProvider.placedFurnitureIds[slotId];
-    if (result case RoomFurnitureSelected(:final furnitureId)
-        when furnitureId == currentFurnitureId) {
+    if (result case RoomFurnitureSelected(
+      :final furnitureId,
+    ) when furnitureId == currentFurnitureId) {
       return;
     }
     if (result is RoomFurnitureRemovalRequested && currentFurnitureId == null) {
@@ -1103,8 +1106,13 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
     if (_isRearrangePickerOpen) {
       Navigator.of(context).pop();
     }
+    // Arrival takes priority; the tutorial resumes from its current Glow.
+    if (_tutorialMove != _TutorialMove.none) {
+      _tutorialMoveController.stop();
+    }
     setState(() {
       _isArrivalAnimating = true;
+      _tutorialMove = _TutorialMove.none;
       _isRearrangeMode = false;
       _selectedRearrangeSlotId = null;
     });
@@ -1238,16 +1246,8 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
     setState(() => _isNavigatingFromRoom = true);
     try {
       final readLetterProvider = context.read<ReadLetterProvider>();
-      final catalogProvider = context.read<CatalogProvider>();
       final isTutorialGuideEligible =
-          readLetterProvider.isLoaded &&
-          catalogProvider.isLoaded &&
-          readLetterProvider.readLetterIds.contains(
-            RoomPage._tutorialLetterId,
-          ) &&
-          !readLetterProvider.hasOpenedTutorialBottle &&
-          !readLetterProvider.tutorialCompleted &&
-          catalogProvider.purchasedFurnitureIds.isEmpty;
+          _currentTutorialTarget() == _TutorialTarget.bottle;
 
       final showTutorialGuide = isTutorialGuideEligible
           ? await readLetterProvider.markTutorialBottleOpened()
@@ -1256,14 +1256,16 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
         return;
       }
 
-      final didPlaceFurniture = await Navigator.of(context).push<bool>(
+      await Navigator.of(context).push<bool>(
         MaterialPageRoute<bool>(
           builder: (context) =>
               CatalogPage(showTutorialGuide: showTutorialGuide),
         ),
       );
-      if (mounted && didPlaceFurniture == true) {
-        _onReturnFromCatalogAfterPlacement();
+      if (mounted &&
+          showTutorialGuide &&
+          _currentTutorialTarget() == _TutorialTarget.bookshelf) {
+        _startTutorialBottleToBookshelfMove();
       }
     } catch (_) {
       // Keep the Room available so the tutorial action can be retried.
@@ -1276,18 +1278,25 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
     }
   }
 
-  void _onReturnFromCatalogAfterPlacement() {
+  _TutorialTarget _currentTutorialTarget() {
     final readLetterProvider = context.read<ReadLetterProvider>();
     final catalogProvider = context.read<CatalogProvider>();
     final placedFurnitureProvider = context.read<PlacedFurnitureProvider>();
-    if (readLetterProvider.isLoaded &&
-        catalogProvider.isLoaded &&
-        placedFurnitureProvider.isLoaded &&
-        readLetterProvider.readLetterIds.contains(RoomPage._tutorialLetterId) &&
-        !readLetterProvider.tutorialCompleted &&
-        placedFurnitureProvider.placedFurnitureIds.isNotEmpty) {
-      _startTutorialBottleToBookshelfMove();
-    }
+    // Only bottle and bookshelf targets are used by the navigation handlers.
+    return _resolveTutorialTarget(
+      areProvidersLoaded:
+          readLetterProvider.isLoaded &&
+          catalogProvider.isLoaded &&
+          placedFurnitureProvider.isLoaded,
+      tutorialCompleted: readLetterProvider.tutorialCompleted,
+      isTutorialRead: readLetterProvider.readLetterIds.contains(
+        RoomPage._tutorialLetterId,
+      ),
+      hasTutorialLetterInRoom: false,
+      hasOpenedTutorialBottle: readLetterProvider.hasOpenedTutorialBottle,
+      hasPurchasedFurniture: catalogProvider.purchasedFurnitureIds.isNotEmpty,
+      hasPlacedFurniture: placedFurnitureProvider.placedFurnitureIds.isNotEmpty,
+    );
   }
 
   Future<void> _onTapBookshelf() async {
@@ -1316,11 +1325,7 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
       }
 
       final shouldCompleteTutorial =
-          readLetterProvider.readLetterIds.contains(
-            RoomPage._tutorialLetterId,
-          ) &&
-          placedFurnitureProvider.placedFurnitureIds.isNotEmpty &&
-          !readLetterProvider.tutorialCompleted;
+          _currentTutorialTarget() == _TutorialTarget.bookshelf;
       if (shouldCompleteTutorial) {
         final shouldOpenBookshelf = await _showBookshelfTutorialGuide();
         if (shouldOpenBookshelf != true || !mounted) {
@@ -1418,8 +1423,9 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
       await context.read<AppDateProvider>().setPrototypeMode(enabled);
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('日付モードを保存できませんでした')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('日付モードを保存できませんでした')));
       }
     } finally {
       if (mounted) {
@@ -1442,8 +1448,9 @@ class _RoomPageState extends State<RoomPage> with TickerProviderStateMixin {
       await context.read<AppDateProvider>().moveToNextDay();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('日付を進められませんでした')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('日付を進められませんでした')));
       }
     } finally {
       if (mounted) {
@@ -1523,6 +1530,7 @@ class _RoomBackgroundLayers extends StatelessWidget {
     required this.selectedRearrangeSlotId,
     required this.isRearrangeSaving,
     required this.showRearrangeButton,
+    required this.showWeather,
     required this.onToggleRearrangeMode,
     required this.onSelectRearrangeSlot,
     required this.purchasedFurnitureIds,
@@ -1575,6 +1583,7 @@ class _RoomBackgroundLayers extends StatelessWidget {
   final String? selectedRearrangeSlotId;
   final bool isRearrangeSaving;
   final bool showRearrangeButton;
+  final bool showWeather;
   final VoidCallback onToggleRearrangeMode;
   final ValueChanged<String> onSelectRearrangeSlot;
   final Set<String> purchasedFurnitureIds;
@@ -1988,7 +1997,7 @@ class _RoomBackgroundLayers extends StatelessWidget {
 
   Widget _prototypeControls() => PrototypeControls(
     isRunning: isPrototypeOperationRunning,
-    showWeather: showRearrangeButton && !isRearrangeMode,
+    showWeather: showWeather,
     isPrototypeMode: isPrototypeMode,
     onToggleDateMode: onToggleDateMode,
     onNextDay: onMoveToNextDay,

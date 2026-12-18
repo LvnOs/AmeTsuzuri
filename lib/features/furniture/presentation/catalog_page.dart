@@ -135,7 +135,7 @@ class _CatalogPageState extends State<CatalogPage> {
           backgroundColor: _paperColor,
           constraints: const BoxConstraints(maxWidth: 360),
           content: const Text(
-            '気に入った家具を、ひとつ迎えてみましょう。',
+            '集めた雫で、好きなときに家具を迎えられます。',
             style: TextStyle(color: _inkColor, height: 1.5),
           ),
           actions: [

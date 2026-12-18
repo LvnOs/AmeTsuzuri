@@ -39,6 +39,7 @@ import 'package:ame_tsuzuri/shared/provider/weather_provider.dart';
 import 'package:ame_tsuzuri/shared/repository/app_date_repository.dart';
 import 'package:ame_tsuzuri/shared/repository/weather_repository.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -187,6 +188,302 @@ void main() {
       expect(room.readLetterProvider.deliveredLetters, {
         '2026-08-07': 'letterA',
       });
+    });
+
+    for (final phase in ['unread', 'read', 'bottle', 'purchased', 'placed']) {
+      testWidgets('チュートリアル途中でも天気設定を利用できる: $phase', (tester) async {
+        var calls = 0;
+        final room = await _pumpRoom(
+          tester,
+          now: () => date,
+          appDateRepository: _FakeAppDateRepository(null, prototypeMode: false),
+          realWeatherService: RealWeatherService(
+            locate: () async {
+              calls++;
+              throw LocationFailure.denied;
+            },
+          ),
+          initialReadState: ReadLetterState(
+            receivedLetters: phase == 'unread' ? {} : {'tutorial_001': date},
+            deliveredLetters: const {'2026-08-07': 'tutorial_001'},
+            hasOpenedTutorialBottle: phase == 'bottle',
+          ),
+          initialPurchasedFurnitureIds:
+              phase == 'purchased' || phase == 'placed' ? {'wooden_mug'} : {},
+          initialPlacedFurnitureIds: phase == 'placed'
+              ? {_deskSurfaceLeftSlotId: 'wooden_mug'}
+              : {},
+        );
+        expect(room.readLetterProvider.tutorialCompleted, isFalse);
+        expect(find.byKey(const ValueKey('rearrangeModeButton')), findsNothing);
+        expect(
+          tester
+              .widget<PrototypeControls>(find.byType(PrototypeControls))
+              .showWeather,
+          isTrue,
+        );
+        await tester.tap(find.byKey(const ValueKey('roomSettings')));
+        await _pumpRouteTransition(tester);
+        expect(find.text('現在地の天気を使う'), findsOneWidget);
+        expect(calls, 0);
+        await tester.binding.handlePopRoute();
+        await _pumpRouteTransition(tester);
+      });
+    }
+
+    testWidgets('家具Provider未ロードでも通常モードの天気設定を利用できる', (tester) async {
+      final room = await _pumpRoom(
+        tester,
+        now: () => date,
+        loadCatalogProvider: false,
+        loadPlacedFurnitureProvider: false,
+        appDateRepository: _FakeAppDateRepository(null, prototypeMode: false),
+        realWeatherService: weatherService(() => rain),
+        initialReadState: ReadLetterState(
+          receivedLetters: {'tutorial_001': date},
+          deliveredLetters: const {'2026-08-07': 'tutorial_001'},
+        ),
+      );
+      expect(room.catalogProvider.isLoaded, isFalse);
+      expect(room.placedFurnitureProvider.isLoaded, isFalse);
+      expect(
+        tester
+            .widget<PrototypeControls>(find.byType(PrototypeControls))
+            .showWeather,
+        isTrue,
+      );
+      await tester.tap(find.byKey(const ValueKey('roomSettings')));
+      await _pumpRouteTransition(tester);
+      expect(find.text('現在地の天気を使う'), findsOneWidget);
+      expect(room.realWeatherProvider!.isEnabled, isFalse);
+    });
+
+    testWidgets('初回目録復帰後の移動光中に実天気の手紙が届いたら到着を優先する', (tester) async {
+      final tomorrow = date.add(const Duration(days: 1));
+      final weatherResponse = Completer<WeatherResponse>();
+      var weatherRequests = 0;
+      final room = await _pumpRoom(
+        tester,
+        now: () => tomorrow,
+        appDateRepository: _FakeAppDateRepository(null, prototypeMode: false),
+        realWeatherService: RealWeatherService(
+          locate: () async => (latitude: 35.0, longitude: 139.0),
+          request: (_) {
+            weatherRequests++;
+            return weatherResponse.future;
+          },
+        ),
+        initialReadState: ReadLetterState(
+          receivedLetters: {'tutorial_001': date},
+          deliveredLetters: const {'2026-08-07': 'tutorial_001'},
+        ),
+        initialShizukuState: const ShizukuState(
+          currentShizuku: 30,
+          rewardedLetterIds: {'tutorial_001'},
+        ),
+      );
+      final readSaves = room.readLetterRepository.saveCallCount;
+      final rewardSaves = room.shizukuRepository.saveCallCount;
+      final movingLight = find.byKey(
+        const ValueKey('tutorialBottleToBookshelfMovingLight'),
+      );
+      final bookshelfGlow = find.byKey(const ValueKey('tutorialBookshelfGlow'));
+      bool showWeather() => tester
+          .widget<PrototypeControls>(find.byType(PrototypeControls))
+          .showWeather;
+
+      await tester.tap(find.byKey(const ValueKey('roomSettings')));
+      await _pumpRouteTransition(tester);
+      await tester.ensureVisible(find.text('現在地の天気を使う'));
+      await tester.tap(find.text('現在地の天気を使う'));
+      await tester.pump();
+      expect(weatherRequests, 1);
+      expect(room.realWeatherProvider!.isLoading, isTrue);
+      await tester.binding.handlePopRoute();
+      await _pumpRouteTransition(tester);
+
+      await tester.tap(find.byKey(const ValueKey('bottleTapArea')));
+      await _pumpRouteTransition(tester);
+      await tester.tap(
+        find.byKey(const ValueKey('catalogTutorialGuideContinue')),
+      );
+      await _pumpRouteTransition(tester);
+      await tester.pageBack();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(movingLight, findsOneWidget);
+      expect(bookshelfGlow, findsNothing);
+      expect(room.readLetterProvider.deliveredLetterIdOn(tomorrow), isNull);
+      expect(room.readLetterRepository.saveCallCount, readSaves + 1);
+
+      // Complete the real-weather request while the first tutorial move is active.
+      weatherResponse.complete(rain);
+      for (var i = 0; i < 8; i++) {
+        await tester.pump();
+      }
+      expect(room.readLetterProvider.deliveredLetterIdOn(tomorrow), 'letterA');
+      expect(find.byKey(const ValueKey('letterTapArea')), findsNothing);
+      await tester.pump(const Duration(milliseconds: 850));
+      expect(find.byKey(const ValueKey('postArrivalGlow')), findsOneWidget);
+      expect(movingLight, findsNothing);
+      expect(bookshelfGlow, findsNothing);
+      expect(showWeather(), isFalse);
+
+      // Let arrival finish naturally, then verify the tutorial resumes as Glow.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('letterTapArea')), findsOneWidget);
+      expect(find.byKey(const ValueKey('postArrivalGlow')), findsNothing);
+      expect(bookshelfGlow, findsOneWidget);
+      expect(movingLight, findsNothing);
+      expect(showWeather(), isTrue);
+      await tester.pump(RoomPage.tutorialMoveDurationForTesting);
+      expect(bookshelfGlow, findsOneWidget);
+      expect(movingLight, findsNothing);
+      await tester.tap(find.byKey(const ValueKey('roomSettings')));
+      await _pumpRouteTransition(tester);
+      expect(find.text('天気の利用をやめる'), findsOneWidget);
+      expect(weatherRequests, 1);
+      await tester.binding.handlePopRoute();
+      await _pumpRouteTransition(tester);
+      expect(bookshelfGlow, findsOneWidget);
+      expect(movingLight, findsNothing);
+
+      // Only the bottle confirmation and delivery are saved; no reward or
+      // tutorial completion is triggered by the interrupted animation.
+      final savedRead = room.readLetterRepository.state;
+      expect(savedRead.hasOpenedTutorialBottle, isTrue);
+      expect(savedRead.tutorialCompleted, isFalse);
+      expect(savedRead.receivedLetters, {'tutorial_001': date});
+      expect(savedRead.deliveredLetters, {
+        '2026-08-07': 'tutorial_001',
+        '2026-08-08': 'letterA',
+      });
+      expect(room.readLetterProvider.tutorialCompleted, isFalse);
+      expect(room.readLetterRepository.saveCallCount, readSaves + 2);
+      expect(room.shizukuRepository.state.currentShizuku, 30);
+      expect(room.shizukuRepository.state.rewardedLetterIds, {'tutorial_001'});
+      expect(room.shizukuProvider.bottleRecordCount, 1);
+      expect(room.shizukuRepository.saveCallCount, rewardSaves);
+      expect(room.catalogProvider.purchasedFurnitureIds, isEmpty);
+      expect(room.placedFurnitureProvider.placedFurnitureIds, isEmpty);
+    });
+
+    testWidgets('初回目録の復帰時に到着演出があれば移動光を抑止する', (tester) async {
+      var now = date;
+      final room = await _pumpRoom(
+        tester,
+        now: () => now,
+        appDateRepository: _FakeAppDateRepository(null, prototypeMode: false),
+        realWeatherService: weatherService(() => rain),
+        initialReadState: ReadLetterState(
+          receivedLetters: {'tutorial_001': date},
+          deliveredLetters: const {'2026-08-07': 'tutorial_001'},
+        ),
+      );
+      await room.realWeatherProvider!.enableOrRetry();
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('bottleTapArea')));
+      await _pumpRouteTransition(tester);
+      await tester.tap(
+        find.byKey(const ValueKey('catalogTutorialGuideContinue')),
+      );
+      await _pumpRouteTransition(tester);
+      now = date.add(const Duration(days: 1));
+      room.dateProvider.refreshLocalDate();
+      await tester.pump();
+      await tester.pump();
+      expect(room.readLetterProvider.deliveredLetterIdOn(now), 'letterA');
+      await tester.pageBack();
+      await _pumpRouteTransition(tester);
+      // Arrival is still active: the delivered letter is not interactive.
+      expect(find.byKey(const ValueKey('letterTapArea')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('tutorialBottleToBookshelfMovingLight')),
+        findsNothing,
+      );
+      expect(find.byKey(const ValueKey('tutorialBookshelfGlow')), findsNothing);
+      expect(
+        tester
+            .widget<PrototypeControls>(find.byType(PrototypeControls))
+            .showWeather,
+        isFalse,
+      );
+      await tester.pump(const Duration(milliseconds: 1000));
+      expect(find.byKey(const ValueKey('postArrivalGlow')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('postTapArea')));
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('tutorialBookshelfGlow')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('tutorialBottleToBookshelfMovingLight')),
+        findsNothing,
+      );
+      expect(
+        tester
+            .widget<PrototypeControls>(find.byType(PrototypeControls))
+            .showWeather,
+        isTrue,
+      );
+    });
+
+    testWidgets('家具なし完了済みの通常モードでも模様替えの開始・終了と天気設定の抑止を維持', (tester) async {
+      final room = await _pumpRoom(
+        tester,
+        now: () => date,
+        appDateRepository: _FakeAppDateRepository(null, prototypeMode: false),
+        realWeatherService: weatherService(() => rain),
+        initialReadState: ReadLetterState(
+          receivedLetters: {'tutorial_001': date},
+          deliveredLetters: const {'2026-08-07': 'tutorial_001'},
+          hasOpenedTutorialBottle: true,
+          tutorialCompleted: true,
+        ),
+      );
+      expect(room.catalogProvider.purchasedFurnitureIds, isEmpty);
+      expect(room.placedFurnitureProvider.placedFurnitureIds, isEmpty);
+      bool showWeather() => tester
+          .widget<PrototypeControls>(find.byType(PrototypeControls))
+          .showWeather;
+      expect(showWeather(), isTrue);
+      await tester.tap(find.byKey(const ValueKey('rearrangeModeButton')));
+      await tester.pump();
+      expect(find.text('おわる'), findsOneWidget);
+      expect(showWeather(), isFalse);
+      await tester.tap(find.byKey(const ValueKey('rearrangeModeButton')));
+      await tester.pump();
+      expect(showWeather(), isTrue);
+      expect(find.text('模様替え'), findsOneWidget);
+    });
+
+    testWidgets('家具なし・未完了でも翌日の実天気が雨なら配達する', (tester) async {
+      var now = date;
+      final room = await _pumpRoom(
+        tester,
+        now: () => now,
+        appDateRepository: _FakeAppDateRepository(null, prototypeMode: false),
+        realWeatherService: weatherService(() => rain),
+        initialReadState: ReadLetterState(
+          receivedLetters: {'tutorial_001': date},
+          deliveredLetters: const {'2026-08-07': 'tutorial_001'},
+        ),
+      );
+      final weather = room.realWeatherProvider!;
+      await weather.enableOrRetry();
+      await tester.pump();
+      expect(room.readLetterProvider.deliveredLetterIdOn(date), 'tutorial_001');
+      now = date.add(const Duration(days: 1));
+      room.dateProvider.refreshLocalDate();
+      await tester.pump();
+      await tester.pump();
+      await _pumpPastFiniteAnimations(tester);
+      expect(room.readLetterProvider.deliveredLetterIdOn(now), 'letterA');
+      expect(room.readLetterProvider.deliveredLetterIdOn(date), 'tutorial_001');
+      expect(room.readLetterProvider.tutorialCompleted, isFalse);
+      expect(room.catalogProvider.purchasedFurnitureIds, isEmpty);
+      expect(room.placedFurnitureProvider.placedFurnitureIds, isEmpty);
     });
   });
 
@@ -2405,18 +2702,18 @@ void main() {
       expect(resolve(), 'bottle');
     });
 
-    test('瓶確認済みで家具未購入・未配置ならnone', () {
-      expect(resolve(hasOpenedTutorialBottle: true), 'none');
+    test('瓶確認済みで家具未購入・未配置ならbookshelf', () {
+      expect(resolve(hasOpenedTutorialBottle: true), 'bookshelf');
     });
 
-    test('瓶未確認でも家具購入済み・未配置ならnone', () {
-      expect(resolve(hasPurchasedFurniture: true), 'none');
+    test('瓶未確認でも家具購入済み・未配置ならbookshelf', () {
+      expect(resolve(hasPurchasedFurniture: true), 'bookshelf');
     });
 
-    test('瓶確認済みかつ家具購入済み・未配置ならnone', () {
+    test('瓶確認済みかつ家具購入済み・未配置ならbookshelf', () {
       expect(
         resolve(hasOpenedTutorialBottle: true, hasPurchasedFurniture: true),
-        'none',
+        'bookshelf',
       );
     });
 
@@ -2442,8 +2739,8 @@ void main() {
       );
     });
 
-    test('本棚を先に開いた想定でも家具未配置ならbookshelfにしない', () {
-      expect(resolve(hasOpenedTutorialBottle: true), 'none');
+    test('本棚を先に開いても瓶未確認・家具なしならbottle', () {
+      expect(resolve(), 'bottle');
     });
 
     test('reset相当では配達前none、配達後letter', () {
@@ -2681,7 +2978,7 @@ void main() {
       expect(bookshelfGlow, findsNothing);
     });
 
-    testWidgets('購入済み未配置ならGlowを表示しない', (tester) async {
+    testWidgets('購入済み未配置なら本棚Glowだけを表示する', (tester) async {
       await _pumpRoom(
         tester,
         weather: WeatherType.sunny,
@@ -2693,7 +2990,7 @@ void main() {
 
       expect(letterGlow, findsNothing);
       expect(bottleGlow, findsNothing);
-      expect(bookshelfGlow, findsNothing);
+      expect(bookshelfGlow, findsOneWidget);
     });
 
     testWidgets('必要Provider未ロードならGlowを表示しない', (tester) async {
@@ -4116,7 +4413,7 @@ void main() {
       expect(harness.readLetterProvider.hasOpenedTutorialBottle, isTrue);
       expect(harness.readLetterRepository.saveCallCount, 1);
       expect(find.byType(CatalogPage), findsOneWidget);
-      expect(find.text('気に入った家具を、ひとつ迎えてみましょう。'), findsOneWidget);
+      expect(find.text('集めた雫で、好きなときに家具を迎えられます。'), findsOneWidget);
     });
 
     testWidgets('購入済み家具があるtutorial状態ではガイドを表示しない', (tester) async {
@@ -4133,7 +4430,7 @@ void main() {
       await _pumpRouteTransition(tester);
 
       expect(harness.readLetterProvider.hasOpenedTutorialBottle, isFalse);
-      expect(find.text('気に入った家具を、ひとつ迎えてみましょう。'), findsNothing);
+      expect(find.text('集めた雫で、好きなときに家具を迎えられます。'), findsNothing);
     });
 
     testWidgets('tutorial完了済みではCatalogガイドを表示しない', (tester) async {
@@ -4149,7 +4446,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('bottleTapArea')));
       await _pumpRouteTransition(tester);
 
-      expect(find.text('気に入った家具を、ひとつ迎えてみましょう。'), findsNothing);
+      expect(find.text('集めた雫で、好きなときに家具を迎えられます。'), findsNothing);
     });
 
     testWidgets('通常プレイの瓶タップではCatalogガイドを表示しない', (tester) async {
@@ -4158,10 +4455,10 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('bottleTapArea')));
       await _pumpRouteTransition(tester);
 
-      expect(find.text('気に入った家具を、ひとつ迎えてみましょう。'), findsNothing);
+      expect(find.text('集めた雫で、好きなときに家具を迎えられます。'), findsNothing);
     });
 
-    testWidgets('購入せずCatalogから戻っても瓶Glowを再開しない', (tester) async {
+    testWidgets('未購入で初回目録から戻ると本棚誘導・完了できる', (tester) async {
       final harness = await _pumpRoom(
         tester,
         initialReadState: ReadLetterState(
@@ -4189,8 +4486,34 @@ void main() {
         findsOneWidget,
       );
       expect(harness.catalogProvider.purchasedFurnitureIds, isEmpty);
+      expect(harness.shizukuProvider.currentShizuku, 30);
       expect(harness.readLetterProvider.hasOpenedTutorialBottle, isTrue);
       expect(find.byKey(const ValueKey('tutorialBottleGlow')), findsNothing);
+      const moveKey = ValueKey('tutorialBottleToBookshelfMovingLight');
+      const glowKey = ValueKey('tutorialBookshelfGlow');
+      expect(find.byKey(moveKey), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 1400));
+      await tester.pump();
+      expect(find.byKey(moveKey), findsNothing);
+      expect(find.byKey(glowKey), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('bottleTapArea')));
+      await _pumpRouteTransition(tester);
+      await tester.pageBack();
+      await _pumpRouteTransition(tester);
+      expect(find.byKey(moveKey), findsNothing);
+      expect(find.byKey(glowKey), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('bookshelfTapArea')));
+      await _pumpRouteTransition(tester);
+      await tester.tap(find.text('本棚を開く'));
+      await _pumpRouteTransition(tester);
+      expect(harness.readLetterProvider.tutorialCompleted, isTrue);
+      expect(harness.catalogProvider.purchasedFurnitureIds, isEmpty);
+      expect(harness.placedFurnitureProvider.placedFurnitureIds, isEmpty);
+      expect(find.byType(BookshelfPage), findsOneWidget);
+      expect(harness.shizukuProvider.currentShizuku, 30);
+      expect(harness.readLetterRepository.state.tutorialCompleted, isTrue);
     });
 
     testWidgets('瓶確認済み状態でRoomを再生成しても瓶Glowと移動光を表示しない', (tester) async {
@@ -4208,7 +4531,111 @@ void main() {
         find.byKey(const ValueKey('tutorialLetterToBottleMovingLight')),
         findsNothing,
       );
+      expect(
+        find.byKey(const ValueKey('tutorialBottleToBookshelfMovingLight')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('tutorialBookshelfGlow')),
+        findsOneWidget,
+      );
     });
+
+    for (final action in ['cancelPurchase', 'cancelPlacement', 'place']) {
+      testWidgets('初回目録の購入・配置結果に関係なく本棚へ進む: $action', (tester) async {
+        final buy = action != 'cancelPurchase';
+        final place = action == 'place';
+        // Read the real catalog assets outside the fake clock.
+        await tester.runAsync(() async {
+          for (final asset in [
+            'assets/data/furniture.yaml',
+            'assets/data/placement_slots.yaml',
+          ]) {
+            rootBundle.evict(asset);
+            await rootBundle.loadString(asset);
+          }
+        });
+        final harness = await _pumpRoom(
+          tester,
+          initialReadState: ReadLetterState(
+            receivedLetters: {'tutorial_001': DateTime(2026, 8, 7)},
+            deliveredLetters: const {'2026-08-07': 'tutorial_001'},
+          ),
+        );
+        await tester.tap(find.byKey(const ValueKey('bottleTapArea')));
+        await _pumpRouteTransition(tester);
+        await tester.tap(
+          find.byKey(const ValueKey('catalogTutorialGuideContinue')),
+        );
+        await _pumpRouteTransition(tester);
+        final row = find.byKey(
+          const ValueKey('catalogFurnitureRow-wooden_mug'),
+        );
+        for (var i = 0; i < 20 && row.evaluate().isEmpty; i++) {
+          await tester.runAsync(() async {
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+          });
+          await tester.pump();
+        }
+        expect(
+          row,
+          findsOneWidget,
+          reason: find
+              .byType(Text)
+              .evaluate()
+              .map((element) => (element.widget as Text).data)
+              .join(' | '),
+        );
+        await tester.ensureVisible(row);
+        await tester.tap(row);
+        await _pumpRouteTransition(tester);
+        await tester.tap(find.text(buy ? '迎える' : 'やめる'));
+        await _pumpRouteTransition(tester);
+        if (buy) {
+          for (
+            var i = 0;
+            i < 20 && find.text('キャンセル').evaluate().isEmpty;
+            i++
+          ) {
+            await tester.runAsync(() async {
+              await Future<void>.delayed(const Duration(milliseconds: 20));
+            });
+            await tester.pump();
+          }
+          await _pumpRouteTransition(tester);
+          expect(find.text('どこに置きますか？'), findsOneWidget);
+          await tester.tap(
+            place
+                ? find.byKey(
+                    const ValueKey('placementOption-$_deskSurfaceLeftSlotId'),
+                  )
+                : find.text('キャンセル'),
+          );
+          await _pumpRouteTransition(tester);
+        }
+        expect(harness.catalogProvider.isPurchased('wooden_mug'), buy);
+        expect(harness.shizukuProvider.currentShizuku, buy ? 0 : 30);
+        expect(
+          harness.placedFurnitureProvider.placedFurnitureIds,
+          place ? {_deskSurfaceLeftSlotId: 'wooden_mug'} : isEmpty,
+        );
+        if (!place) {
+          await tester.pageBack();
+          await _pumpRouteTransition(tester);
+        }
+        expect(find.byType(CatalogPage), findsNothing);
+        expect(
+          find.byKey(const ValueKey('tutorialBottleToBookshelfMovingLight')),
+          findsOneWidget,
+        );
+        await tester.pump(const Duration(milliseconds: 1400));
+        await tester.pump();
+        expect(
+          find.byKey(const ValueKey('tutorialBookshelfGlow')),
+          findsOneWidget,
+        );
+      });
+    }
 
     testWidgets('瓶確認保存失敗時はRoom状態を維持して再試行できる', (tester) async {
       final harness = await _pumpRoom(
@@ -5169,13 +5596,20 @@ void main() {
           initialReadState: ReadLetterState(
             receivedLetters: {'tutorial_001': DateTime(2026, 8, 7)},
             deliveredLetters: const {'2026-08-07': 'tutorial_001'},
-            hasOpenedTutorialBottle: true,
           ),
-          initialPurchasedFurnitureIds: const {'wooden_mug'},
         );
 
         await tester.tap(find.byKey(const ValueKey('bottleTapArea')));
         await _pumpRouteTransition(tester);
+        await tester.tap(
+          find.byKey(const ValueKey('catalogTutorialGuideContinue')),
+        );
+        await _pumpRouteTransition(tester);
+        final purchase = await harness.catalogProvider.buy(
+          furniture: _roomFurnitures.first,
+          shizukuProvider: harness.shizukuProvider,
+        );
+        expect(purchase.name, 'success');
         await harness.placedFurnitureProvider.place(
           slotId: _deskSurfaceLeftSlotId,
           furnitureId: 'wooden_mug',
@@ -5302,8 +5736,6 @@ void main() {
           deliveredLetters: const {'2026-08-07': 'tutorial_001'},
           hasOpenedTutorialBottle: true,
         ),
-        initialPurchasedFurnitureIds: const {'wooden_mug'},
-        initialPlacedFurnitureIds: const {_deskSurfaceLeftSlotId: 'wooden_mug'},
       );
       harness.readLetterRepository.failNextSave = true;
 
@@ -5322,28 +5754,67 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('bookshelfTapArea')));
       await _pumpRouteTransition(tester);
       expect(find.text('届いた手紙は、ここからいつでも読み返せます。'), findsOneWidget);
+      await tester.tap(find.text('本棚を開く'));
+      await _pumpRouteTransition(tester);
+      expect(harness.readLetterProvider.tutorialCompleted, isTrue);
+      expect(find.byType(BookshelfPage), findsOneWidget);
     });
 
-    testWidgets(
-      'bookshelf before placement opens normally without completion',
-      (tester) async {
-        final harness = await _pumpRoom(
-          tester,
-          initialReadState: ReadLetterState(
-            receivedLetters: {'tutorial_001': DateTime(2026, 8, 7)},
-            deliveredLetters: const {'2026-08-07': 'tutorial_001'},
-            hasOpenedTutorialBottle: true,
-          ),
-        );
+    testWidgets('bookshelf before bottle opens normally without completion', (
+      tester,
+    ) async {
+      final harness = await _pumpRoom(
+        tester,
+        initialReadState: ReadLetterState(
+          receivedLetters: {'tutorial_001': DateTime(2026, 8, 7)},
+          deliveredLetters: const {'2026-08-07': 'tutorial_001'},
+        ),
+      );
 
-        await tester.tap(find.byKey(const ValueKey('bookshelfTapArea')));
-        await _pumpRouteTransition(tester);
+      await tester.tap(find.byKey(const ValueKey('bookshelfTapArea')));
+      await _pumpRouteTransition(tester);
 
-        expect(find.text('届いた手紙は、ここからいつでも読み返せます。'), findsNothing);
-        expect(harness.readLetterProvider.tutorialCompleted, isFalse);
-        expect(find.byType(BookshelfPage), findsOneWidget);
-      },
-    );
+      expect(find.text('届いた手紙は、ここからいつでも読み返せます。'), findsNothing);
+      expect(harness.readLetterProvider.tutorialCompleted, isFalse);
+      expect(find.byType(BookshelfPage), findsOneWidget);
+    });
+
+    testWidgets('旧購入済み・瓶未確認・未配置でも本棚で完了できる', (tester) async {
+      final harness = await _pumpRoom(
+        tester,
+        initialReadState: ReadLetterState(
+          receivedLetters: {'tutorial_001': DateTime(2026, 8, 7)},
+          deliveredLetters: const {'2026-08-07': 'tutorial_001'},
+        ),
+        initialPurchasedFurnitureIds: const {'wooden_mug'},
+      );
+      expect(
+        find.byKey(const ValueKey('tutorialBookshelfGlow')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('tutorialBottleToBookshelfMovingLight')),
+        findsNothing,
+      );
+      await tester.tap(find.byKey(const ValueKey('bookshelfTapArea')));
+      await _pumpRouteTransition(tester);
+      await tester.binding.handlePopRoute();
+      await _pumpRouteTransition(tester);
+      expect(harness.readLetterProvider.tutorialCompleted, isFalse);
+      expect(
+        find.byKey(const ValueKey('tutorialBookshelfGlow')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('bookshelfTapArea')));
+      await _pumpRouteTransition(tester);
+      await tester.tap(find.text('本棚を開く'));
+      await _pumpRouteTransition(tester);
+      expect(harness.readLetterProvider.tutorialCompleted, isTrue);
+      expect(harness.readLetterProvider.hasOpenedTutorialBottle, isFalse);
+      expect(harness.catalogProvider.purchasedFurnitureIds, {'wooden_mug'});
+      expect(harness.placedFurnitureProvider.placedFurnitureIds, isEmpty);
+      expect(find.byType(BookshelfPage), findsOneWidget);
+    });
   });
 
   testWidgets('v0.2.1初回体験を配達から本棚のtutorial完了まで通せる', (tester) async {

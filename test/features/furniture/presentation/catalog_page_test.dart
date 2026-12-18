@@ -1092,7 +1092,7 @@ void main() {
         find.byKey(const ValueKey('catalogTutorialGuideDialog')),
         findsOneWidget,
       );
-      expect(find.text('気に入った家具を、ひとつ迎えてみましょう。'), findsOneWidget);
+      expect(find.text('集めた雫で、好きなときに家具を迎えられます。'), findsOneWidget);
       expect(find.text('家具を見る'), findsOneWidget);
       expect(harness.shizukuProvider.currentShizuku, 100);
       expect(harness.catalogProvider.purchasedFurnitureIds, isEmpty);
@@ -1114,7 +1114,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('catalogPaper')),
-          matching: find.text('気に入った家具を、ひとつ迎えてみましょう。'),
+          matching: find.text('集めた雫で、好きなときに家具を迎えられます。'),
         ),
         findsNothing,
       );
@@ -1127,7 +1127,7 @@ void main() {
     testWidgets('通常表示ではtutorialガイドDialogを表示しない', (tester) async {
       await _pumpCatalog(tester);
 
-      expect(find.text('気に入った家具を、ひとつ迎えてみましょう。'), findsNothing);
+      expect(find.text('集めた雫で、好きなときに家具を迎えられます。'), findsNothing);
       expect(
         find.byKey(const ValueKey('catalogTutorialGuideDialog')),
         findsNothing,
