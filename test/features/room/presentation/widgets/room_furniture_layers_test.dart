@@ -1,11 +1,18 @@
 import 'package:ame_tsuzuri/features/furniture/model/furniture.dart';
+import 'package:ame_tsuzuri/features/furniture/repository/furniture_repository.dart';
 import 'package:ame_tsuzuri/features/room/presentation/widgets/furniture_reaction.dart';
 import 'package:ame_tsuzuri/features/room/presentation/widgets/room_furniture_layers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('RoomFurnitureLayers', () {
+    late List<Furniture> productionFurnitures;
+    setUpAll(() async {
+      productionFurnitures = await FurnitureRepository().getAll();
+    });
+
     testWidgets('未配置時はfallbackと花瓶だけを表示し空slotは描画しない', (tester) async {
       await _pumpLayers(tester);
 
@@ -130,6 +137,88 @@ void main() {
         ),
       );
       expect(rugTransform.transform.storage[5], closeTo(0.75, 0.0001));
+    });
+
+    testWidgets('追加21家具を正しいslotへ描画し、花と吊り飾りのanimationを維持する', (tester) async {
+      final furnitures = productionFurnitures;
+      const groups = [
+        (
+          hanging: 'brass_leaf_charm',
+          rug: 'braided_jute_rug',
+          curtain: 'botanical_curtains',
+          shelf: 'fern_ceramic_pot',
+          deskLeft: 'small_hourglass',
+          deskRight: 'leather_journal',
+          flower: 'pink_cosmos_flower',
+          chair: 'spindle_back_chair',
+        ),
+        (
+          hanging: 'wooden_star_hanging',
+          rug: 'leaf_pattern_rug',
+          curtain: 'striped_linen_curtains',
+          shelf: 'ceramic_rabbit',
+          deskLeft: 'leather_journal',
+          deskRight: 'porcelain_trinket_dish',
+          flower: 'orange_calendula_flower',
+          chair: 'rush_seat_chair',
+        ),
+        (
+          hanging: 'straw_ring_hanging',
+          rug: 'striped_oval_rug',
+          curtain: 'gingham_curtains',
+          shelf: 'miniature_cottage',
+          deskLeft: 'porcelain_trinket_dish',
+          deskRight: 'small_hourglass',
+          flower: 'lily_of_valley',
+          chair: 'linen_armchair',
+        ),
+      ];
+      for (final group in groups) {
+        await _pumpLayers(
+          tester,
+          furnitures: furnitures,
+          hangingId: group.hanging,
+          rugId: group.rug,
+          curtainId: group.curtain,
+          shelfId: group.shelf,
+          deskLeftId: group.deskLeft,
+          deskRightId: group.deskRight,
+          flowerId: group.flower,
+          chairId: group.chair,
+        );
+        for (final id in [
+          group.hanging,
+          group.rug,
+          group.curtain,
+          group.shelf,
+          group.deskLeft,
+          group.deskRight,
+          group.flower,
+          group.chair,
+        ]) {
+          final furniture = furnitures.singleWhere((f) => f.id == id);
+          final image = tester.widget<Image>(_image('roomFurnitureImage-$id'));
+          expect(
+            (image.image as AssetImage).assetName,
+            'assets/images/${furniture.imagePath}',
+            reason: id,
+          );
+        }
+        for (final id in [group.hanging, group.flower]) {
+          final tapArea = find.byKey(ValueKey('furnitureReactionTapArea-$id'));
+          expect(tapArea, findsOneWidget);
+          await tester.tap(tapArea);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 100));
+          final transform = tester.widget<Transform>(
+            find.byKey(ValueKey('furnitureReactionTransform-$id')),
+          );
+          expect(transform.transform.storage[1].abs(), greaterThan(0.0001));
+          await tester.pumpAndSettle();
+        }
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
     });
 
     testWidgets('reaction対象の透明tap areaから既存animationを開始する', (tester) async {

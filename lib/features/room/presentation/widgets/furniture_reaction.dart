@@ -12,6 +12,12 @@ const Map<String, FurnitureReactionType> _reactionTypesByFurnitureId = {
   'small_white_flower': FurnitureReactionType.flowerSway,
   'blue_violet_flower': FurnitureReactionType.flowerSway,
   'pale_yellow_flower': FurnitureReactionType.flowerSway,
+  'pink_cosmos_flower': FurnitureReactionType.flowerSway,
+  'orange_calendula_flower': FurnitureReactionType.flowerSway,
+  'lily_of_valley': FurnitureReactionType.flowerSway,
+  'brass_leaf_charm': FurnitureReactionType.gentleSway,
+  'wooden_star_hanging': FurnitureReactionType.gentleSway,
+  'straw_ring_hanging': FurnitureReactionType.gentleSway,
 };
 
 FurnitureReactionType? furnitureReactionTypeFor(String furnitureId) {

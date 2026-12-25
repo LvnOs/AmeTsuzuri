@@ -207,12 +207,18 @@ const _flowerFurnitureIds = {
   'small_white_flower',
   'blue_violet_flower',
   'pale_yellow_flower',
+  'pink_cosmos_flower',
+  'orange_calendula_flower',
+  'lily_of_valley',
 };
 
 const _deskSurfaceFurnitureIds = {
   'wooden_mug',
   'ink_bottle',
   'wooden_fox_figure',
+  'small_hourglass',
+  'leather_journal',
+  'porcelain_trinket_dish',
 };
 const _deskSurfaceLeftFurnitureAlignment = Alignment(-0.65, 0.02);
 const _deskSurfaceLeftFurnitureScale = 0.25;
@@ -235,6 +241,9 @@ const _windowShelfDecorFurnitureIds = {
   'small_houseplant',
   'wooden_bird_figure',
   'small_glass_ornament',
+  'fern_ceramic_pot',
+  'ceramic_rabbit',
+  'miniature_cottage',
 };
 const _windowShelfDecorScaleCorrections = {
   'small_houseplant': 1.0,
@@ -249,18 +258,31 @@ const _windowHangingDecorFurnitureIds = {
   'wind_chime',
   'teru_teru_bozu',
   'moon_mobile',
+  'brass_leaf_charm',
+  'wooden_star_hanging',
+  'straw_ring_hanging',
 };
 const _windowHangingDecorScaleCorrections = {
   'wind_chime': 0.9,
   'teru_teru_bozu': 0.88,
   'moon_mobile': 0.92,
+  'brass_leaf_charm': 0.9,
+  'wooden_star_hanging': 0.9,
+  'straw_ring_hanging': 0.9,
 };
 
 const _chairAlignment = Alignment(0, 0.72);
 const _chairScale = 0.47;
 const _chairAspectRatio = 512 / 679;
 const _chairSlotId = 'living_room_chair';
-const _chairFurnitureIds = {'wooden_chair', 'cushioned_chair', 'rocking_chair'};
+const _chairFurnitureIds = {
+  'wooden_chair',
+  'cushioned_chair',
+  'rocking_chair',
+  'spindle_back_chair',
+  'rush_seat_chair',
+  'linen_armchair',
+};
 
 const _curtainSlotId = 'living_room_window_curtain';
 

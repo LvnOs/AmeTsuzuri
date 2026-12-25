@@ -31,7 +31,31 @@ const _curtainFurnitureIds = {
   'deep_green_curtains',
   'rain_blue_curtains',
 };
+const _newFurnitureIds = {
+  'small_hourglass',
+  'leather_journal',
+  'porcelain_trinket_dish',
+  'fern_ceramic_pot',
+  'ceramic_rabbit',
+  'miniature_cottage',
+  'pink_cosmos_flower',
+  'orange_calendula_flower',
+  'lily_of_valley',
+  'brass_leaf_charm',
+  'wooden_star_hanging',
+  'straw_ring_hanging',
+  'botanical_curtains',
+  'striped_linen_curtains',
+  'gingham_curtains',
+  'braided_jute_rug',
+  'leaf_pattern_rug',
+  'striped_oval_rug',
+  'spindle_back_chair',
+  'rush_seat_chair',
+  'linen_armchair',
+};
 const _publicFurnitureIds = {
+  ..._newFurnitureIds,
   ..._deskFurnitureIds,
   ..._windowFurnitureIds,
   ..._hangingFurnitureIds,
@@ -55,17 +79,125 @@ void main() {
       furnitures = await FurnitureRepository().getAll();
     });
 
-    test('全49件の家具定義を維持する', () {
-      expect(furnitures, hasLength(49));
+    test('既存49件に21件を追加した全70件の家具定義を維持する', () {
+      expect(furnitures, hasLength(70));
     });
 
-    test('指定された22件の家具だけが初期公開される', () {
+    test('指定された43件の家具だけが初期公開される', () {
       final availableIds = furnitures
           .where((furniture) => furniture.initialAvailable)
           .map((furniture) => furniture.id)
           .toSet();
 
       expect(availableIds, _publicFurnitureIds);
+    });
+
+    test('追加家具21点は各配置カテゴリに3点、価格・サイズ・画像規約を維持する', () async {
+      const groups = [
+        (
+          ids: ['small_hourglass', 'leather_journal', 'porcelain_trinket_dish'],
+          slots: [
+            'living_room_desk_surface_left',
+            'living_room_desk_surface_right',
+          ],
+          price: 30,
+          size: 'small',
+          directory: 'furniture/desk',
+          dimensions: (384, 256),
+        ),
+        (
+          ids: ['fern_ceramic_pot', 'ceramic_rabbit', 'miniature_cottage'],
+          slots: ['living_room_window_shelf_decor'],
+          price: 30,
+          size: 'small',
+          directory: 'furniture/window',
+          dimensions: (256, 240),
+        ),
+        (
+          ids: [
+            'pink_cosmos_flower',
+            'orange_calendula_flower',
+            'lily_of_valley',
+          ],
+          slots: ['living_room_window_vase'],
+          price: 10,
+          size: 'small',
+          directory: 'furniture/window',
+          dimensions: (256, 384),
+        ),
+        (
+          ids: [
+            'brass_leaf_charm',
+            'wooden_star_hanging',
+            'straw_ring_hanging',
+          ],
+          slots: ['living_room_window_hanging_decor'],
+          price: 30,
+          size: 'small',
+          directory: 'furniture/hanging',
+          dimensions: (256, 384),
+        ),
+        (
+          ids: [
+            'botanical_curtains',
+            'striped_linen_curtains',
+            'gingham_curtains',
+          ],
+          slots: ['living_room_window_curtain'],
+          price: 70,
+          size: 'large',
+          directory: 'furniture/curtain',
+          dimensions: (1024, 683),
+        ),
+        (
+          ids: ['braided_jute_rug', 'leaf_pattern_rug', 'striped_oval_rug'],
+          slots: ['living_room_floor_rug'],
+          price: 70,
+          size: 'large',
+          directory: 'furniture/rug',
+          dimensions: (768, 512),
+        ),
+        (
+          ids: ['spindle_back_chair', 'rush_seat_chair', 'linen_armchair'],
+          slots: ['living_room_chair'],
+          price: 50,
+          size: 'large',
+          directory: 'furniture/chair',
+          dimensions: (512, 679),
+        ),
+      ];
+      for (final group in groups) {
+        expect(group.ids, hasLength(3));
+        for (final id in group.ids) {
+          final item = furnitures.singleWhere((f) => f.id == id);
+          expect(item.initialAvailable, isTrue, reason: id);
+          expect(item.price, group.price, reason: id);
+          expect(item.size, group.size, reason: id);
+          expect(item.slotIds, group.slots, reason: id);
+          expect(item.imagePath, '${group.directory}/$id.png');
+          final asset = await rootBundle.load(
+            'assets/images/${item.imagePath}',
+          );
+          final codec = await ui.instantiateImageCodec(
+            asset.buffer.asUint8List(asset.offsetInBytes, asset.lengthInBytes),
+          );
+          final image = (await codec.getNextFrame()).image;
+          addTearDown(codec.dispose);
+          addTearDown(image.dispose);
+          expect((image.width, image.height), group.dimensions, reason: id);
+          final pixels = (await image.toByteData())!;
+          var hasTransparentPixel = false;
+          var hasOpaquePixel = false;
+          for (var i = 3; i < pixels.lengthInBytes; i += 4) {
+            final alpha = pixels.getUint8(i);
+            hasTransparentPixel |= alpha == 0;
+            hasOpaquePixel |= alpha > 240;
+            if (hasTransparentPixel && hasOpaquePixel) break;
+          }
+          expect(hasTransparentPixel && hasOpaquePixel, isTrue, reason: id);
+        }
+      }
+      expect(furnitures.map((f) => f.id).toSet(), hasLength(70));
     });
 
     test('正式3家具は30雫で机上Aと机上Bだけへ配置できる', () {
