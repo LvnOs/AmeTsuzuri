@@ -526,3 +526,195 @@ furniture:
       - living_room_chair
     image: furniture/chair/rocking_chair.png
     initial_available: true
+
+  - id: small_hourglass
+    name: 小さな砂時計
+    price: 30
+    size: small
+    slots:
+      - living_room_desk_surface_left
+      - living_room_desk_surface_right
+    image: furniture/desk/small_hourglass.png
+    initial_available: true
+
+  - id: leather_journal
+    name: 革張りの手帳
+    price: 30
+    size: small
+    slots:
+      - living_room_desk_surface_left
+      - living_room_desk_surface_right
+    image: furniture/desk/leather_journal.png
+    initial_available: true
+
+  - id: porcelain_trinket_dish
+    name: 陶器の小皿
+    price: 30
+    size: small
+    slots:
+      - living_room_desk_surface_left
+      - living_room_desk_surface_right
+    image: furniture/desk/porcelain_trinket_dish.png
+    initial_available: true
+
+  - id: fern_ceramic_pot
+    name: シダの小鉢
+    price: 30
+    size: small
+    slots:
+      - living_room_window_shelf_decor
+    image: furniture/window/fern_ceramic_pot.png
+    initial_available: true
+
+  - id: ceramic_rabbit
+    name: 陶器のうさぎ
+    price: 30
+    size: small
+    slots:
+      - living_room_window_shelf_decor
+    image: furniture/window/ceramic_rabbit.png
+    initial_available: true
+
+  - id: miniature_cottage
+    name: 小さな木の家
+    price: 30
+    size: small
+    slots:
+      - living_room_window_shelf_decor
+    image: furniture/window/miniature_cottage.png
+    initial_available: true
+
+  - id: pink_cosmos_flower
+    name: 桃色のコスモス
+    price: 10
+    size: small
+    slots:
+      - living_room_window_vase
+    image: furniture/window/pink_cosmos_flower.png
+    initial_available: true
+
+  - id: orange_calendula_flower
+    name: 橙色のキンセンカ
+    price: 10
+    size: small
+    slots:
+      - living_room_window_vase
+    image: furniture/window/orange_calendula_flower.png
+    initial_available: true
+
+  - id: lily_of_valley
+    name: すずらん
+    price: 10
+    size: small
+    slots:
+      - living_room_window_vase
+    image: furniture/window/lily_of_valley.png
+    initial_available: true
+
+  - id: brass_leaf_charm
+    name: 真鍮の葉飾り
+    price: 30
+    size: small
+    slots:
+      - living_room_window_hanging_decor
+    image: furniture/hanging/brass_leaf_charm.png
+    initial_available: true
+
+  - id: wooden_star_hanging
+    name: 木の星の吊り飾り
+    price: 30
+    size: small
+    slots:
+      - living_room_window_hanging_decor
+    image: furniture/hanging/wooden_star_hanging.png
+    initial_available: true
+
+  - id: straw_ring_hanging
+    name: 麦わらの小さな輪飾り
+    price: 30
+    size: small
+    slots:
+      - living_room_window_hanging_decor
+    image: furniture/hanging/straw_ring_hanging.png
+    initial_available: true
+
+  - id: botanical_curtains
+    name: 草花模様のカーテン
+    price: 70
+    size: large
+    slots:
+      - living_room_window_curtain
+    image: furniture/curtain/botanical_curtains.png
+    initial_available: true
+
+  - id: striped_linen_curtains
+    name: 細縞のリネンカーテン
+    price: 70
+    size: large
+    slots:
+      - living_room_window_curtain
+    image: furniture/curtain/striped_linen_curtains.png
+    initial_available: true
+
+  - id: gingham_curtains
+    name: 小さな格子模様のカーテン
+    price: 70
+    size: large
+    slots:
+      - living_room_window_curtain
+    image: furniture/curtain/gingham_curtains.png
+    initial_available: true
+
+  - id: braided_jute_rug
+    name: ジュートの編み込みラグ
+    price: 70
+    size: large
+    slots:
+      - living_room_floor_rug
+    image: furniture/rug/braided_jute_rug.png
+    initial_available: true
+
+  - id: leaf_pattern_rug
+    name: 葉模様のラグ
+    price: 70
+    size: large
+    slots:
+      - living_room_floor_rug
+    image: furniture/rug/leaf_pattern_rug.png
+    initial_available: true
+
+  - id: striped_oval_rug
+    name: 縞模様のオーバルラグ
+    price: 70
+    size: large
+    slots:
+      - living_room_floor_rug
+    image: furniture/rug/striped_oval_rug.png
+    initial_available: true
+
+  - id: spindle_back_chair
+    name: スポーク背もたれの椅子
+    price: 50
+    size: large
+    slots:
+      - living_room_chair
+    image: furniture/chair/spindle_back_chair.png
+    initial_available: true
+
+  - id: rush_seat_chair
+    name: い草編みの椅子
+    price: 50
+    size: large
+    slots:
+      - living_room_chair
+    image: furniture/chair/rush_seat_chair.png
+    initial_available: true
+
+  - id: linen_armchair
+    name: リネン張りの肘掛け椅子
+    price: 50
+    size: large
+    slots:
+      - living_room_chair
+    image: furniture/chair/linen_armchair.png
+    initial_available: true

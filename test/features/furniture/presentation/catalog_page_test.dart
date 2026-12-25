@@ -262,12 +262,18 @@ const _multiSlotFurniture = Furniture(
 );
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('v0.3.8 配置説明', () {
-    testWidgets('公開22家具の場所名は本番slot定義と一致する', (tester) async {
-      final furnitures = (await FurnitureRepository().getAll())
+    late List<Furniture> productionFurnitures;
+    setUpAll(() async {
+      productionFurnitures = await FurnitureRepository().getAll();
+    });
+
+    testWidgets('公開43家具の場所名は本番slot定義と一致する', (tester) async {
+      final furnitures = productionFurnitures
           .where((furniture) => furniture.initialAvailable)
           .toList();
-      expect(furnitures, hasLength(22));
+      expect(furnitures, hasLength(43));
       final repository = PlacementSlotRepository();
       for (final furniture in furnitures) {
         final names = <String>[];
@@ -288,6 +294,35 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
       }
     });
+
+    for (final id in const [
+      'small_hourglass',
+      'fern_ceramic_pot',
+      'pink_cosmos_flower',
+      'brass_leaf_charm',
+      'botanical_curtains',
+      'braided_jute_rug',
+      'spindle_back_chair',
+    ]) {
+      testWidgets('追加家具 $id を購入・配置できる', (tester) async {
+        final furniture = productionFurnitures.singleWhere((f) => f.id == id);
+        final harness = await _pumpCatalog(
+          tester,
+          openAsRoute: true,
+          blockPurchase: false,
+          initialShizuku: furniture.price,
+          purchasedFurnitureIds: const {},
+          furnitures: [furniture],
+        );
+        await _buyFurniture(tester, furniture.name);
+        expect(harness.catalogProvider.isPurchased(id), isTrue, reason: id);
+        expect(harness.shizukuProvider.currentShizuku, 0, reason: id);
+        final slot = furniture.slotIds.first;
+        await tester.tap(find.byKey(ValueKey('placementOption-$slot')));
+        await tester.pumpAndSettle();
+        expect(harness.placedFurnitureProvider.placedFurnitureIds, {slot: id});
+      });
+    }
 
     for (final entry in {
       _smallWhiteFlower: '花瓶はそのままで、現在の花と入れ替わります。',
